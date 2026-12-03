@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react'
-import { Building2, Edit2, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { Building2, Edit2, MapPin, Plus, ShieldCheck, Trash2, Users } from 'lucide-react'
 import api from '../lib/api'
-import { ROLES_ENDPOINTS } from '../utils/endpoints'
+import { MEMBER_ENDPOINTS, ROLES_ENDPOINTS } from '../utils/endpoints'
 import { confirm } from '../lib/confirm'
 import { buildPermissionGroups, normalizeRoles, unwrapApiData } from '../lib/roles'
 import { AuthContext } from '../context/AuthContext'
@@ -16,7 +16,42 @@ import Checkbox from '../components/common/Checkbox'
 import useDebounce from '../hooks/useDebounce'
 import usePermissions from '../hooks/usePermissions'
 
-const emptyRoleForm = { name: '', description: '', status: 1, permissions: [], role_type: 'general', is_trust_role: false }
+const TRUST_TEAM_OPTIONS = [
+  'મુખ્ય ટીમ',
+  'યુવા ટીમ',
+  'મહિલા ટીમ',
+  'વડીલ માર્ગદર્શન ટીમ',
+  'અન્ય ટીમ'
+]
+
+const TRUST_DESIGNATION_OPTIONS = [
+  'પ્રમુખ',
+  'ઉપપ્રમુખ',
+  'મહામંત્રી',
+  'સહમંત્રી',
+  'મંત્રી',
+  'સંગઠન મંત્રી',
+  'સલાહકાર',
+  'ખજાનચી',
+  'કારોબારી સભ્ય',
+  'સભ્ય'
+]
+
+const emptyRoleForm = {
+  name: '',
+  description: '',
+  status: 1,
+  permissions: [],
+  role_type: 'general',
+  is_trust_role: false,
+  village_id: '',
+  village_name: '',
+  team: '',
+  team_name: '',
+  designation: '',
+  designations: [],
+  members: []
+}
 export default function Roles() {
   const { user: currentUser } = useContext(AuthContext)
   const permissions = usePermissions('roles')
@@ -37,6 +72,8 @@ export default function Roles() {
   const [formData, setFormData] = useState(emptyRoleForm)
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+  const [villages, setVillages] = useState([])
+  const [directoryMembers, setDirectoryMembers] = useState([])
 
   const totalPages = Math.max(Number(pagination.totalPages) || 1, 1)
   const currentPage = Math.min(Math.max(Number(pagination.page) || page || 1, 1), totalPages)
@@ -50,6 +87,24 @@ export default function Roles() {
   useEffect(() => {
     fetchAll()
   }, [page, debouncedSearch, limit, activeTab])
+
+  useEffect(() => {
+    const fetchTrustRoleSupportData = async () => {
+      const [vRes, uRes] = await Promise.allSettled([
+        api.get(`${MEMBER_ENDPOINTS.MASTERS_VILLAGE}?limit=1000`),
+        api.get(`${MEMBER_ENDPOINTS.GET_MEMBERS}?limit=500`)
+      ])
+      if (vRes.status === 'fulfilled') {
+        const vList = vRes.value.data?.data || vRes.value.data || []
+        setVillages(Array.isArray(vList) ? vList : [])
+      }
+      if (uRes.status === 'fulfilled') {
+        const uList = uRes.value.data?.data || uRes.value.data || []
+        setDirectoryMembers(Array.isArray(uList) ? uList : [])
+      }
+    }
+    fetchTrustRoleSupportData()
+  }, [])
 
   const fetchAll = async () => {
     setLoading(true)
@@ -92,7 +147,12 @@ export default function Roles() {
   const openCreateTrustRole = () => {
     setSelected(null)
     setActiveTab('trust')
-    setFormData({ ...emptyRoleForm, role_type: 'trust', is_trust_role: true })
+    setFormData({
+      ...emptyRoleForm,
+      role_type: 'trust',
+      is_trust_role: true,
+      members: [{ id: Date.now(), designation: 'પ્રમુખ', user_id: '', member_id: '', name: '', mobile: '' }]
+    })
     setFormError('')
     setFieldErrors({})
     setIsModalOpen(true)
@@ -101,13 +161,30 @@ export default function Roles() {
   const openEdit = (role) => {
     setSelected(role)
     const roleType = role.role_type || (role.is_trust_role ? 'trust' : 'general')
+    const existingMembers = Array.isArray(role.members)
+      ? role.members.map((m, idx) => ({
+        id: m._id || `${Date.now()}_${idx}`,
+        designation: m.designation || '',
+        user_id: m.user_id || '',
+        member_id: m.member_id || '',
+        name: m.name || '',
+        mobile: m.mobile || ''
+      }))
+      : []
     setFormData({
       name: role.name || '',
       description: role.description || '',
       status: Number(role.status ?? 1),
       permissions: Array.isArray(role.permissions) ? role.permissions : [],
       role_type: roleType,
-      is_trust_role: roleType === 'trust'
+      is_trust_role: roleType === 'trust',
+      village_id: role.village_id || '',
+      village_name: role.village_name || '',
+      team: role.team || role.team_name || '',
+      team_name: role.team_name || role.team || '',
+      designation: role.designation || '',
+      designations: Array.isArray(role.designations) ? role.designations : [],
+      members: existingMembers
     })
     setFormError('')
     setFieldErrors({})
@@ -178,6 +255,34 @@ export default function Roles() {
     }
   }
 
+  const villageOptions = useMemo(() => {
+    const opts = villages.map((v) => ({
+      label: v.name || v.village || '',
+      value: String(v._id || v.id || v.name || '')
+    })).filter((o) => o.label && o.value)
+    if (!opts.some((o) => o.label === 'જીવાણા ગામ')) {
+      opts.unshift({ label: 'જીવાણા ગામ', value: 'જીવાણા ગામ' })
+    }
+    if (formData.village_name && !opts.some((o) => o.value === formData.village_id || o.label === formData.village_name)) {
+      opts.unshift({ label: formData.village_name, value: formData.village_id || formData.village_name })
+    }
+    return opts
+  }, [villages, formData.village_id, formData.village_name])
+
+  const directoryMemberOptions = useMemo(() => {
+    return directoryMembers.map((u) => {
+      const fullName = [u.first_name, u.middle_name, u.last_name].filter(Boolean).join(' ').trim() || u.name || 'Member'
+      const phone = u.number || u.mobile || ''
+      return {
+        label: `${fullName}${phone ? ` (${phone})` : ''}`,
+        value: String(u._id || u.id),
+        name: fullName,
+        mobile: phone,
+        member_id: u.member_id || ''
+      }
+    })
+  }, [directoryMembers])
+
   const handleSave = async (event) => {
     event.preventDefault()
     if (!formData.name.trim()) {
@@ -189,10 +294,27 @@ export default function Roles() {
     setSaving(true)
     setError('')
     try {
+      const isTrustPayload = Boolean(formData.role_type === 'trust' || formData.is_trust_role)
+      const cleanedMembers = isTrustPayload
+        ? (formData.members || [])
+          .map((m) => ({
+            designation: String(m.designation || '').trim(),
+            user_id: m.user_id || null,
+            member_id: String(m.member_id || '').trim(),
+            name: String(m.name || '').trim(),
+            mobile: String(m.mobile || '').trim()
+          }))
+          .filter((m) => m.designation || m.name || m.mobile || m.user_id)
+        : []
+
       const payload = {
         ...formData,
-        role_type: formData.role_type || (formData.is_trust_role ? 'trust' : 'general'),
-        is_trust_role: Boolean(formData.role_type === 'trust' || formData.is_trust_role)
+        role_type: isTrustPayload ? 'trust' : 'general',
+        is_trust_role: isTrustPayload,
+        team: isTrustPayload ? (formData.team || formData.team_name || '') : '',
+        team_name: isTrustPayload ? (formData.team_name || formData.team || '') : '',
+        members: cleanedMembers,
+        designations: [...new Set(cleanedMembers.map((m) => m.designation).filter(Boolean))]
       }
       if (selected) {
         await api.put(ROLES_ENDPOINTS.UPDATE_ROLE(selected.id), payload)
@@ -300,11 +422,10 @@ export default function Roles() {
         <button
           type="button"
           onClick={() => { setActiveTab('general'); setPage(1); }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs tracking-tight transition-all ${
-            activeTab === 'general'
-              ? 'bg-primary text-white shadow-sm border border-primary'
-              : 'bg-transparent border border-border text-text-secondary hover:text-text hover:bg-surface-secondary/40'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs tracking-tight transition-all ${activeTab === 'general'
+            ? 'bg-primary text-white shadow-sm border border-primary'
+            : 'bg-transparent border border-border text-text-secondary hover:text-text hover:bg-surface-secondary/40'
+            }`}
         >
           <ShieldCheck className="w-4 h-4" />
           General Role
@@ -312,11 +433,10 @@ export default function Roles() {
         <button
           type="button"
           onClick={() => { setActiveTab('trust'); setPage(1); }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs tracking-tight transition-all ${
-            activeTab === 'trust'
-              ? 'bg-primary text-white shadow-sm border border-primary'
-              : 'bg-transparent border border-border text-text-secondary hover:text-text hover:bg-surface-secondary/40'
-          }`}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs tracking-tight transition-all ${activeTab === 'trust'
+            ? 'bg-primary text-white shadow-sm border border-primary'
+            : 'bg-transparent border border-border text-text-secondary hover:text-text hover:bg-surface-secondary/40'
+            }`}
         >
           <Building2 className="w-4 h-4" />
           Trust Role
@@ -325,65 +445,65 @@ export default function Roles() {
 
       {/* Quick Setup Presets Banner (Only on General Role tab) */}
       {activeTab === 'general' && (
-      <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-text flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-primary" />
-            Standard Pramukh Role Presets (પ્રમુખ રોલ પ્રીસેટ્સ)
-          </h3>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Quickly create or populate permissions for State, District, City, and Village level Pramukhs.
-          </p>
+        <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-text flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              Standard Pramukh Role Presets (પ્રમુખ રોલ પ્રીસેટ્સ)
+            </h3>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Quickly create or populate permissions for State, District, City, and Village level Pramukhs.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { name: 'State Pramukh', desc: 'Jurisdiction: All districts, cities & villages in assigned state' },
+              { name: 'District Pramukh', desc: 'Jurisdiction: All cities & villages in assigned district' },
+              { name: 'City Pramukh', desc: 'Jurisdiction: All villages in assigned city' },
+              { name: 'Village Pramukh', desc: 'Jurisdiction: Only assigned village' }
+            ].map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => {
+                  const existing = roles.find(r => r.name.toLowerCase().trim() === preset.name.toLowerCase().trim())
+                  if (existing) {
+                    openEdit(existing)
+                  } else {
+                    setSelected(null)
+                    // Give them default permissions (e.g. users, registrations, dashboard)
+                    const defaultPerms = [
+                      'dashboard.view',
+                      'members.list',
+                      'members.view',
+                      'registrations.list',
+                      'registrations.view',
+                      'registrations.edit',
+                      'events.list',
+                      'events.view',
+                      'news.list',
+                      'news.view'
+                    ]
+                    setFormData({
+                      name: preset.name,
+                      description: preset.desc,
+                      status: 1,
+                      permissions: defaultPerms,
+                      role_type: 'general',
+                      is_trust_role: false
+                    })
+                    setFormError('')
+                    setFieldErrors({})
+                    setIsModalOpen(true)
+                  }
+                }}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-primary/30 bg-white dark:bg-card text-primary hover:bg-primary/10 transition-colors shadow-2xs"
+              >
+                + {preset.name}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { name: 'State Pramukh', desc: 'Jurisdiction: All districts, cities & villages in assigned state' },
-            { name: 'District Pramukh', desc: 'Jurisdiction: All cities & villages in assigned district' },
-            { name: 'City Pramukh', desc: 'Jurisdiction: All villages in assigned city' },
-            { name: 'Village Pramukh', desc: 'Jurisdiction: Only assigned village' }
-          ].map((preset) => (
-            <button
-              key={preset.name}
-              type="button"
-              onClick={() => {
-                const existing = roles.find(r => r.name.toLowerCase().trim() === preset.name.toLowerCase().trim())
-                if (existing) {
-                  openEdit(existing)
-                } else {
-                  setSelected(null)
-                  // Give them default permissions (e.g. users, registrations, dashboard)
-                  const defaultPerms = [
-                    'dashboard.view',
-                    'members.list',
-                    'members.view',
-                    'registrations.list',
-                    'registrations.view',
-                    'registrations.edit',
-                    'events.list',
-                    'events.view',
-                    'news.list',
-                    'news.view'
-                  ]
-                  setFormData({
-                    name: preset.name,
-                    description: preset.desc,
-                    status: 1,
-                    permissions: defaultPerms,
-                    role_type: 'general',
-                    is_trust_role: false
-                  })
-                  setFormError('')
-                  setFieldErrors({})
-                  setIsModalOpen(true)
-                }
-              }}
-              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-primary/30 bg-white dark:bg-card text-primary hover:bg-primary/10 transition-colors shadow-2xs"
-            >
-              + {preset.name}
-            </button>
-          ))}
-        </div>
-      </div>
       )}
 
       <Table
@@ -399,11 +519,28 @@ export default function Roles() {
                     {isTrust ? <Building2 className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-text">{role.name}</span>
                       {isTrust && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary/15 text-primary border border-primary/30">
                           Trust Role
+                        </span>
+                      )}
+                      {isTrust && (role.village_name) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-secondary text-text border border-border">
+                          <MapPin className="w-3 h-3 text-primary" />
+                          {role.village_name}
+                        </span>
+                      )}
+                      {isTrust && (role.team_name || role.team) && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          {role.team_name || role.team}
+                        </span>
+                      )}
+                      {isTrust && (role.members?.length > 0) && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                          <Users className="w-3 h-3" />
+                          {role.members.length} સભ્યો
                         </span>
                       )}
                     </div>
@@ -537,6 +674,27 @@ export default function Roles() {
                 <span className="text-text-secondary text-xs">Permissions</span>
                 <span className="font-medium text-text text-xs bg-surface-secondary px-2 py-0.5 rounded-md border border-border">{role.permission_count || 0} selected</span>
               </div>
+              {isTrust && (role.village_name || role.team_name || role.team || role.members?.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {role.village_name && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-secondary border border-border text-text">
+                      <MapPin className="w-3 h-3 text-primary" />
+                      {role.village_name}
+                    </span>
+                  )}
+                  {(role.team_name || role.team) && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-medium">
+                      {role.team_name || role.team}
+                    </span>
+                  )}
+                  {role.members?.length > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 border border-amber-500/20 font-medium">
+                      <Users className="w-3 h-3" />
+                      {role.members.length} સભ્યો
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 {(!permissions.canEdit && !permissions.isSuperAdmin) ? null : (
@@ -600,6 +758,232 @@ export default function Roles() {
           </div>
 
           <div className="flex-1 overflow-y-auto custom-scrollbar">
+            {formData.role_type === 'trust' && (
+              <div className="py-4 space-y-4 border-b border-border">
+                {/* 1. ગામ પસંદ કરો */}
+                <div className="p-3.5 rounded-xl bg-surface-secondary/30 border border-border space-y-2.5">
+                  <div className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" />
+                    1. ગામ પસંદ કરો
+                  </div>
+                  <div>
+                    <Select
+                      label="ગામનું નામ"
+                      placeholder="દા.ત. જીવાણા ગામ"
+                      searchable
+                      creatable
+                      createPrompt="ગામ ઉમેરો"
+                      value={formData.village_id || formData.village_name || ''}
+                      options={villageOptions}
+                      disabled={saving}
+                      onCreateOption={(newName) => {
+                        const clean = String(newName || '').trim()
+                        if (!clean) return
+                        setFormData((prev) => ({
+                          ...prev,
+                          village_id: clean,
+                          village_name: clean
+                        }))
+                      }}
+                      onChange={(val) => {
+                        const matched = villageOptions.find((o) => o.value === String(val) || o.label === String(val))
+                        setFormData((prev) => ({
+                          ...prev,
+                          village_id: matched ? matched.value : String(val || ''),
+                          village_name: matched ? matched.label : String(val || '')
+                        }))
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* 2. ટીમ બનાવો */}
+                <div className="p-3.5 rounded-xl bg-surface-secondary/30 border border-border space-y-2.5">
+                  <div className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5" />
+                    2. ટીમ બનાવો
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {TRUST_TEAM_OPTIONS.map((teamOpt) => {
+                      const isSelected = (formData.team || formData.team_name) === teamOpt
+                      return (
+                        <button
+                          key={teamOpt}
+                          type="button"
+                          disabled={saving}
+                          onClick={() => setFormData((prev) => ({
+                            ...prev,
+                            team: isSelected ? '' : teamOpt,
+                            team_name: isSelected ? '' : teamOpt
+                          }))}
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-primary text-white border-primary shadow-xs'
+                              : 'bg-surface border-border text-text hover:bg-surface-secondary'
+                          }`}
+                        >
+                          {teamOpt}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. હોદ્દા પ્રમાણે સભ્યો ઉમેરો */}
+                <div className="p-3.5 rounded-xl bg-surface-secondary/30 border border-border space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5" />
+                      3. હોદ્દા પ્રમાણે સભ્યો ઉમેરો
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          members: [
+                            ...(prev.members || []),
+                            { id: Date.now() + Math.random(), designation: 'સભ્ય', user_id: '', member_id: '', name: '', mobile: '' }
+                          ]
+                        }))
+                      }}
+                      icon={<Plus className="w-3.5 h-3.5 text-primary" />}
+                      className="h-8 text-xs font-semibold"
+                    >
+                      સભ્ય ઉમેરો
+                    </Button>
+                  </div>
+
+                  {/* Quick Designation Chips to add row */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {TRUST_DESIGNATION_OPTIONS.map((desig) => (
+                      <button
+                        key={desig}
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            members: [
+                              ...(prev.members || []),
+                              { id: Date.now() + Math.random(), designation: desig, user_id: '', member_id: '', name: '', mobile: '' }
+                            ]
+                          }))
+                        }}
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-primary/30 bg-surface text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                      >
+                        + {desig}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(formData.members || []).length === 0 ? (
+                    <div className="text-xs text-text-secondary bg-surface border border-dashed border-border rounded-lg p-3 text-center">
+                      ઉપરના હોદ્દા પર ક્લિક કરો અથવા &ldquo;સભ્ય ઉમેરો&rdquo; બટન દબાવીને હોદ્દા પ્રમાણે સભ્યો ઉમેરો.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {(formData.members || []).map((mem, idx) => (
+                        <div key={mem.id || idx} className="p-2.5 rounded-lg bg-surface border border-border grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                          <div className="sm:col-span-3">
+                            <Select
+                              label={idx === 0 ? 'હોદ્દો' : undefined}
+                              placeholder="હોદ્દો પસંદ કરો"
+                              value={mem.designation || ''}
+                              disabled={saving}
+                              options={TRUST_DESIGNATION_OPTIONS.map((d) => ({ label: d, value: d }))}
+                              onChange={(val) => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  members: (prev.members || []).map((item, i) => i === idx ? { ...item, designation: val } : item)
+                                }))
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <Select
+                              label={idx === 0 ? 'ડિરેક્ટરીમાંથી પસંદ કરો' : undefined}
+                              placeholder="સભ્ય પસંદ કરો (Optional)"
+                              searchable
+                              value={mem.user_id || ''}
+                              disabled={saving}
+                              options={directoryMemberOptions}
+                              onChange={(val) => {
+                                const picked = directoryMemberOptions.find((u) => u.value === String(val))
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  members: (prev.members || []).map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          user_id: picked ? picked.value : '',
+                                          member_id: picked ? picked.member_id : item.member_id,
+                                          name: picked ? picked.name : item.name,
+                                          mobile: picked ? picked.mobile : item.mobile
+                                        }
+                                      : item
+                                  )
+                                }))
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-3">
+                            <Input
+                              label={idx === 0 ? 'સભ્યનું નામ' : undefined}
+                              placeholder="સભ્યનું નામ"
+                              value={mem.name || ''}
+                              disabled={saving}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  members: (prev.members || []).map((item, i) => i === idx ? { ...item, name: val } : item)
+                                }))
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <Input
+                              label={idx === 0 ? 'મોબાઇલ નંબર' : undefined}
+                              placeholder="મોબાઇલ"
+                              value={mem.mobile || ''}
+                              disabled={saving}
+                              onChange={(e) => {
+                                const val = e.target.value
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  members: (prev.members || []).map((item, i) => i === idx ? { ...item, mobile: val } : item)
+                                }))
+                              }}
+                            />
+                          </div>
+                          <div className="sm:col-span-1 flex justify-end pb-1">
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  members: (prev.members || []).filter((_, i) => i !== idx)
+                                }))
+                              }}
+                              className="p-2 rounded-lg text-error-text bg-error-bg hover:bg-error/20 border border-error-border cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="sticky top-0 z-10 bg-surface grid gap-2 border-b border-border pb-2 pt-3 text-xs font-bold text-text-secondary uppercase tracking-wider items-center" style={permissionGridStyle}>
               <div className="flex items-center gap-2">
                 <Checkbox
