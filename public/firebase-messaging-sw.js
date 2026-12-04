@@ -2,12 +2,12 @@ importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: 'AIzaSyExample',
-  authDomain: 'parivar-18276.firebaseapp.com',
-  projectId: 'parivar-18276',
-  storageBucket: 'parivar-18276.appspot.com',
-  messagingSenderId: 'YOUR_SENDER_ID',
-  appId: 'YOUR_APP_ID',
+  apiKey: 'AIzaSyBvyBYEnmwlRpRGOMIzZZYGdbF2wmJqERM',
+  authDomain: 'chaudhary-parivar.firebaseapp.com',
+  projectId: 'chaudhary-parivar',
+  storageBucket: 'chaudhary-parivar.firebasestorage.app',
+  messagingSenderId: '254058751458',
+  appId: '1:254058751458:web:5fb112da765c811d0605bb',
 });
 
 const messaging = firebase.messaging();
