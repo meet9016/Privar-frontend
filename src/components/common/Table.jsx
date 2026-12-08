@@ -139,6 +139,7 @@ export default function Table({
   selectedRows = [],
   onSelectionChange,
   onBulkStatus,
+  bulkStatusLabels = { active: 'Active', inactive: 'Deactive' },
   onBulkDelete,
   onBulkDuplicate,
   customBulkActions,
@@ -472,7 +473,7 @@ export default function Table({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Active</span>
+                  <span>{bulkStatusLabels?.active || 'Active'}</span>
                 </button>
                 <button
                   type="button"
@@ -480,7 +481,7 @@ export default function Table({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 >
                   <XCircle className="w-3.5 h-3.5" />
-                  <span>Deactive</span>
+                  <span>{bulkStatusLabels?.inactive || 'Deactive'}</span>
                 </button>
               </>
             )}

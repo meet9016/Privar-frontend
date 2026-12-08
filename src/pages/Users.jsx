@@ -396,13 +396,15 @@ export default function Users() {
     setEditTargetMemberId(null)
   }
 
+  const canEditMembers = permissions.canEdit || permissions.isSuperAdmin
+
   const handleSelectAll = (e) => {
+    const currentPageIds = groupedUsers.map(u => String(u.id || u._id)).filter(Boolean);
     if (e.target.checked) {
-      const newSelected = new Set([...selectedUsers, ...groupedUsers.map(u => String(u.id || u._id))]);
+      const newSelected = new Set([...selectedUsers.map(String), ...currentPageIds]);
       setSelectedUsers(Array.from(newSelected));
     } else {
-      const currentPageIds = groupedUsers.map(u => String(u.id || u._id));
-      setSelectedUsers(selectedUsers.filter(id => !currentPageIds.includes(id)));
+      setSelectedUsers(selectedUsers.filter(id => !currentPageIds.includes(String(id))));
     }
   }
 
@@ -433,19 +435,44 @@ export default function Users() {
     }
   }
 
-  const handleBulkUpdateStatus = async (status) => {
-    if (!selectedUsers.length) return
+  const updateUserStatusInState = (targetId, newStatus) => {
+    const targetIdStr = String(targetId);
+    setUsers(prev => prev.map(u => {
+      const uIdStr = String(u.id || u._id);
+      const updatedHead = uIdStr === targetIdStr ? { ...u, status: newStatus } : u;
+      if (Array.isArray(updatedHead.members) && updatedHead.members.length > 0) {
+        return {
+          ...updatedHead,
+          members: updatedHead.members.map(m =>
+            String(m.id || m._id) === targetIdStr ? { ...m, status: newStatus } : m
+          )
+        };
+      }
+      return updatedHead;
+    }));
+  }
+
+  const handleBulkUpdateStatus = async (status, targetIds = selectedUsers) => {
+    if (!canEditMembers) return
+    const ids = Array.from(new Set((targetIds || []).map(String).filter(Boolean)))
+    if (!ids.length) return
     const actionName = status === 1 ? 'activate' : 'deactivate'
-    if (!await confirm(`Are you sure you want to ${actionName} ${selectedUsers.length} members?`, { confirmText: status === 1 ? 'Activate' : 'Deactivate', type: status === 1 ? 'primary' : 'danger' })) return
+    if (!await confirm(`Are you sure you want to ${actionName} ${ids.length} selected member${ids.length === 1 ? '' : 's'}?`, { confirmText: status === 1 ? 'Activate' : 'Deactivate', type: status === 1 ? 'primary' : 'danger' })) return
     
     setFormLoading(true)
     try {
-      await api.put(MEMBER_ENDPOINTS.BULK_UPDATE_STATUS, { userIds: selectedUsers, status }, { headers: { 'Content-Type': 'application/json' } })
-      toast.success(`Members ${actionName}d successfully`)
+      await api.put(
+        MEMBER_ENDPOINTS.BULK_UPDATE_STATUS,
+        { userIds: ids, status },
+        { headers: { 'Content-Type': 'application/json' } }
+      )
+      toast.success(`${ids.length} member${ids.length === 1 ? '' : 's'} ${actionName}d successfully`)
       setSelectedUsers([])
-      fetchUsers()
+      await fetchUsers()
     } catch (err) {
-      toast.error(`Failed to bulk ${actionName} members`)
+      if (!err.isToastShown) {
+        toast.error(err.response?.data?.message || `Failed to bulk ${actionName} members`)
+      }
     } finally {
       setFormLoading(false)
     }
@@ -957,10 +984,11 @@ export default function Users() {
             </div>
           </FilterPopover>
           
-          {selectedUsers.length > 0 && (
+          {canEditMembers && selectedUsers.length > 0 && (
             <div className="flex items-center gap-2 bg-surface-secondary border border-border p-1 rounded-xl shadow-sm">
               <span className="text-xs font-semibold text-text-secondary px-2">{selectedUsers.length} selected:</span>
               <button
+                type="button"
                 onClick={() => handleBulkUpdateStatus(1)}
                 disabled={formLoading}
                 className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 shadow-sm cursor-pointer"
@@ -968,11 +996,21 @@ export default function Users() {
                 <CheckCircle className="w-3.5 h-3.5" /> Active
               </button>
               <button
+                type="button"
                 onClick={() => handleBulkUpdateStatus(0)}
                 disabled={formLoading}
                 className="flex items-center gap-1.5 bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-50 shadow-sm cursor-pointer"
               >
                 <XCircle className="w-3.5 h-3.5" /> Inactive
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedUsers([])}
+                disabled={formLoading}
+                className="p-1.5 text-text-secondary hover:text-text hover:bg-surface rounded-lg transition-colors cursor-pointer"
+                title="Clear selection"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
@@ -1014,26 +1052,33 @@ export default function Users() {
       {/* Main Table view */}
       <Table
         columns={[
-          {
+          ...(canEditMembers ? [{
             key: 'select',
             header: '',
             align: 'left',
             className: 'w-12',
-            headerRender: () => (
-              <div className="flex items-center justify-center">
-                <input 
-                  type="checkbox" 
-                  className="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary disabled:opacity-40 disabled:cursor-not-allowed"
-                  checked={groupedUsers.length > 0 && groupedUsers.every(u => selectedUsers.map(String).includes(String(u.id || u._id)))}
-                  disabled={loading || groupedUsers.length === 0}
-                  onChange={handleSelectAll}
-                />
-              </div>
-            ),
+            headerRender: () => {
+              const currentPageIds = groupedUsers.map(u => String(u.id || u._id)).filter(Boolean);
+              const selectedSet = new Set(selectedUsers.map(String));
+              const isAllSelected = currentPageIds.length > 0 && currentPageIds.every(id => selectedSet.has(id));
+              const isSomeSelected = !isAllSelected && currentPageIds.some(id => selectedSet.has(id));
+              return (
+                <div className="flex items-center justify-center">
+                  <input 
+                    type="checkbox" 
+                    className="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary disabled:opacity-40 disabled:cursor-not-allowed"
+                    checked={isAllSelected}
+                    ref={el => { if (el) el.indeterminate = isSomeSelected; }}
+                    disabled={loading || groupedUsers.length === 0}
+                    onChange={handleSelectAll}
+                  />
+                </div>
+              );
+            },
             render: (user) => {
               const uId = String(user.id || user._id);
               return (
-                <div className="flex items-center justify-center">
+                <div className="flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                   <input 
                     type="checkbox" 
                     className="w-4 h-4 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary"
@@ -1043,7 +1088,7 @@ export default function Users() {
                 </div>
               );
             }
-          },
+          }] : []),
           {
             key: 'name',
             header: 'Name',
@@ -1185,31 +1230,41 @@ export default function Users() {
           {
             key: 'status',
             header: 'Status',
-            render: (user) => (
-              <div className="flex items-center gap-2">
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="sr-only peer"
-                    checked={Number(user.status ?? 1) === 1}
-                    onChange={async (e) => {
-                      const newStatus = e.target.checked ? 1 : 0;
-                      setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: newStatus } : u));
-                      try {
-                        await api.put(MEMBER_ENDPOINTS.UPDATE_MEMBER(user.id), { status: newStatus }, { headers: { 'Content-Type': 'application/json' } });
-                      } catch (err) {
-                        console.error("Failed to update status", err);
-                        setUsers(prev => prev.map(u => u.id === user.id ? { ...u, status: user.status } : u));
-                      }
-                    }}
-                  />
-                  <div className="w-9 h-5 bg-surface-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
-                  <span className="ml-2 text-sm font-medium text-text-secondary">
-                    {Number(user.status ?? 1) === 1 ? 'Active' : 'Inactive'}
-                  </span>
-                </label>
-              </div>
-            )
+            render: (user) => {
+              const targetId = user.id || user._id;
+              const prevStatus = Number(user.status ?? 1);
+              return (
+                <div className="flex items-center gap-2">
+                  <label className={`relative inline-flex items-center ${canEditMembers ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                    <input
+                      type="checkbox"
+                      className="sr-only peer"
+                      disabled={!canEditMembers}
+                      checked={prevStatus === 1}
+                      onChange={async (e) => {
+                        if (!canEditMembers || !targetId) return;
+                        const newStatus = e.target.checked ? 1 : 0;
+                        updateUserStatusInState(targetId, newStatus);
+                        try {
+                          await api.put(MEMBER_ENDPOINTS.UPDATE_MEMBER(targetId), { status: newStatus }, { headers: { 'Content-Type': 'application/json' } });
+                          toast.success(`Member marked as ${newStatus === 1 ? 'Active' : 'Inactive'}`);
+                        } catch (err) {
+                          console.error("Failed to update status", err);
+                          updateUserStatusInState(targetId, prevStatus);
+                          if (!err.isToastShown) {
+                            toast.error(err.response?.data?.message || 'Failed to update status');
+                          }
+                        }
+                      }}
+                    />
+                    <div className="w-9 h-5 bg-surface-secondary peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                    <span className="ml-2 text-sm font-medium text-text-secondary">
+                      {prevStatus === 1 ? 'Active' : 'Inactive'}
+                    </span>
+                  </label>
+                </div>
+              );
+            }
           },
           {
             key: 'actions',
@@ -1237,7 +1292,11 @@ export default function Users() {
         keyField="id"
         loading={loading}
         disableMobileCard={true}
-        rowClassName={(user) => selectedUsers.includes(user.id) ? 'bg-primary/5' : ''}
+        selectedRows={selectedUsers}
+        onSelectionChange={setSelectedUsers}
+        onBulkStatus={canEditMembers ? (ids, newStatus) => handleBulkUpdateStatus(newStatus, ids) : undefined}
+        bulkStatusLabels={{ active: 'Active', inactive: 'Inactive' }}
+        rowClassName={(user) => selectedUsers.map(String).includes(String(user.id || user._id)) ? 'bg-primary/5' : ''}
         emptyState={{
           icon: UsersIcon,
           title: 'No Members found',
