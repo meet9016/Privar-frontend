@@ -2,11 +2,11 @@ import React from 'react'
 import ReactDOM from 'react-dom'
 import { X } from 'lucide-react'
 
-export default function Modal({ isOpen, title, children, onClose, maxWidth = 'max-w-4xl' }) {
+export default function Modal({ isOpen, title, children, onClose, maxWidth = 'max-w-4xl', zIndexClass = 'z-50' }) {
   if (!isOpen) return null
 
   return ReactDOM.createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div className={`fixed inset-0 ${zIndexClass} flex items-center justify-center p-4 sm:p-6`}>
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity animate-fade-in" 

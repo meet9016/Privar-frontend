@@ -32,6 +32,7 @@ import SearchInput from '../components/common/SearchInput'
 import { confirm } from '../lib/confirm'
 import { COMMITTEE_ENDPOINTS } from '../utils/endpoints'
 import { normalizeRoles, unwrapApiData } from '../lib/roles'
+import RoleFormModal from '../components/RoleFormModal'
 
 // Standard Role Badge Color Match with Committee Members module
 const getRoleBadgeColor = (roleName) => {
@@ -135,6 +136,10 @@ export default function TrustPage() {
   const [memberSaving, setMemberSaving] = useState(false)
   const [selectedMember, setSelectedMember] = useState(null)
 
+  // Trust Role Quick-Add Modal State (opened from + icon next to Designation / Role)
+  const [isTrustRoleModalOpen, setIsTrustRoleModalOpen] = useState(false)
+  const [trustRoleTargetIndex, setTrustRoleTargetIndex] = useState(null)
+
   const clearMemberError = (key) => {
     setMemberErrors(prev => {
       if (!prev[key]) return prev
@@ -227,16 +232,34 @@ export default function TrustPage() {
   // ── FETCH LOCATION MASTERS ─────────────────────────────────────
   const fetchMasters = async () => {
     try {
-      const [sRes, dRes, tRes, vRes] = await Promise.allSettled([
+      const [sRes, dRes, cRes, tRes, vRes] = await Promise.allSettled([
         api.get('/masters/state?limit=500'),
         api.get('/masters/district?limit=1000'),
+        api.get('/masters/city?limit=1000'),
         api.get('/masters/taluka?limit=1000'),
         api.get('/masters/village?limit=1000')
       ])
 
       if (sRes.status === 'fulfilled') setStates(sRes.value.data?.data || sRes.value.data || [])
       if (dRes.status === 'fulfilled') setDistricts(dRes.value.data?.data || dRes.value.data || [])
-      if (tRes.status === 'fulfilled') setTalukas(tRes.value.data?.data || tRes.value.data || [])
+
+      const cityList = cRes.status === 'fulfilled' ? (cRes.value.data?.data || cRes.value.data || []) : []
+      const talukaList = tRes.status === 'fulfilled' ? (tRes.value.data?.data || tRes.value.data || []) : []
+      const mergedTalukas = []
+      const seenKeys = new Set()
+      ;[...(Array.isArray(cityList) ? cityList : []), ...(Array.isArray(talukaList) ? talukaList : [])].forEach(item => {
+        const idKey = String(item._id || item.id || '').trim()
+        const nameKey = String(item.name || item.city || item.taluka || '').trim().toLowerCase()
+        const parentKey = String(item.district_id || item.parent_id || '').trim().toLowerCase()
+        const compositeKey = idKey || `${nameKey}::${parentKey}`
+        if (!compositeKey || seenKeys.has(compositeKey)) return
+        if (nameKey && seenKeys.has(`name:${nameKey}::${parentKey}`)) return
+        seenKeys.add(compositeKey)
+        if (nameKey) seenKeys.add(`name:${nameKey}::${parentKey}`)
+        mergedTalukas.push(item)
+      })
+      setTalukas(mergedTalukas)
+
       if (vRes.status === 'fulfilled') setVillages(vRes.value.data?.data || vRes.value.data || [])
     } catch (e) {
       console.error('Failed to load location masters', e)
@@ -268,20 +291,88 @@ export default function TrustPage() {
   }
 
   // Filtered location options based on parent selection in form
+  const selectedStateObjForForm = useMemo(() => {
+    if (!memberForm.state_id) return null
+    return states.find(s => String(s._id || s.id) === String(memberForm.state_id)) || null
+  }, [states, memberForm.state_id])
+
+  const selectedDistrictObjForForm = useMemo(() => {
+    if (!memberForm.district_id) return null
+    return districts.find(d => String(d._id || d.id) === String(memberForm.district_id)) || null
+  }, [districts, memberForm.district_id])
+
+  const selectedTalukaObjForForm = useMemo(() => {
+    if (!memberForm.taluka_id) return null
+    return talukas.find(t => String(t._id || t.id) === String(memberForm.taluka_id)) || null
+  }, [talukas, memberForm.taluka_id])
+
   const availableDistrictsForForm = useMemo(() => {
     if (!memberForm.state_id) return districts
-    return districts.filter(d => String(d.state_id || d.parent_id || '') === String(memberForm.state_id))
-  }, [districts, memberForm.state_id])
+    const sId = String(memberForm.state_id).trim().toLowerCase()
+    const sName = String(selectedStateObjForForm?.name || selectedStateObjForForm?.state || memberForm.state_name || '').trim().toLowerCase()
+    return districts.filter(d => {
+      if (memberForm.district_id && String(d._id || d.id) === String(memberForm.district_id)) return true
+      const dParent = String(d.state_id || d.parent_id || '').trim().toLowerCase()
+      if (!dParent) return true
+      return dParent === sId || (sName && dParent === sName)
+    })
+  }, [districts, memberForm.state_id, memberForm.state_name, memberForm.district_id, selectedStateObjForForm])
 
   const availableTalukasForForm = useMemo(() => {
-    if (!memberForm.district_id) return talukas
-    return talukas.filter(t => String(t.district_id || t.parent_id || '') === String(memberForm.district_id))
-  }, [talukas, memberForm.district_id])
+    if (!memberForm.district_id && !memberForm.state_id) return talukas
+    const dId = String(memberForm.district_id || '').trim().toLowerCase()
+    const dName = String(selectedDistrictObjForForm?.name || selectedDistrictObjForForm?.district || memberForm.district_name || '').trim().toLowerCase()
+    const sId = String(memberForm.state_id || '').trim().toLowerCase()
+    const sName = String(selectedStateObjForForm?.name || selectedStateObjForForm?.state || memberForm.state_name || '').trim().toLowerCase()
+    return talukas.filter(t => {
+      if (memberForm.taluka_id && String(t._id || t.id) === String(memberForm.taluka_id)) return true
+      const tParent = String(t.district_id || t.parent_id || t.state_id || '').trim().toLowerCase()
+      if (!tParent) return true
+      if (dId && (tParent === dId || (dName && tParent === dName))) return true
+      if (sId && (tParent === sId || (sName && tParent === sName))) return true
+      return false
+    })
+  }, [
+    talukas,
+    memberForm.district_id,
+    memberForm.district_name,
+    memberForm.state_id,
+    memberForm.state_name,
+    memberForm.taluka_id,
+    selectedDistrictObjForForm,
+    selectedStateObjForForm
+  ])
 
   const availableVillagesForForm = useMemo(() => {
-    if (!memberForm.taluka_id) return villages
-    return villages.filter(v => String(v.taluka_id || v.parent_id || '') === String(memberForm.taluka_id))
-  }, [villages, memberForm.taluka_id])
+    if (!memberForm.taluka_id && !memberForm.district_id) return villages
+    const tId = String(memberForm.taluka_id || '').trim().toLowerCase()
+    const tName = String(selectedTalukaObjForForm?.name || selectedTalukaObjForForm?.city || selectedTalukaObjForForm?.taluka || memberForm.taluka_name || '').trim().toLowerCase()
+    const dId = String(memberForm.district_id || '').trim().toLowerCase()
+    const dName = String(selectedDistrictObjForForm?.name || selectedDistrictObjForForm?.district || memberForm.district_name || '').trim().toLowerCase()
+    const sId = String(memberForm.state_id || '').trim().toLowerCase()
+    const sName = String(selectedStateObjForForm?.name || selectedStateObjForForm?.state || memberForm.state_name || '').trim().toLowerCase()
+    return villages.filter(v => {
+      if (memberForm.village_id && String(v._id || v.id) === String(memberForm.village_id)) return true
+      const vParent = String(v.taluka_id || v.city_id || v.parent_id || v.district_id || '').trim().toLowerCase()
+      if (!vParent) return true
+      if (tId && (vParent === tId || (tName && vParent === tName))) return true
+      if (dId && (vParent === dId || (dName && vParent === dName))) return true
+      if (sId && (vParent === sId || (sName && vParent === sName))) return true
+      return false
+    })
+  }, [
+    villages,
+    memberForm.taluka_id,
+    memberForm.taluka_name,
+    memberForm.district_id,
+    memberForm.district_name,
+    memberForm.state_id,
+    memberForm.state_name,
+    memberForm.village_id,
+    selectedTalukaObjForForm,
+    selectedDistrictObjForForm,
+    selectedStateObjForForm
+  ])
 
   // Filtered districts for list filters
   const filterDistrictsList = useMemo(() => {
@@ -307,14 +398,39 @@ export default function TrustPage() {
   }, [members, search])
 
   // Designation / Role options built from system roles (Trust roles only)
-  const roleDropdownOptions = useMemo(() => {
+  const getRoleDropdownOptions = (currentDesignation = '') => {
     const list = rolesList.map(r => ({ label: r.name, value: r.name, id: r.id }))
-    if (memberForm.designation && !list.some(r => r.value === memberForm.designation)) {
-      list.unshift({ label: memberForm.designation, value: memberForm.designation, id: '' })
+    if (currentDesignation && !list.some(r => r.value === currentDesignation)) {
+      list.unshift({ label: currentDesignation, value: currentDesignation, id: '' })
     }
-    const placeholder = list.length > 0 ? 'Select Trust Role / Designation' : 'No Trust Roles found (Create in Roles module)'
+    const placeholder = list.length > 0 ? 'Select Trust Role / Designation' : 'No Trust Roles found (Click + to create)'
     return [{ label: placeholder, value: '' }, ...list]
-  }, [rolesList, memberForm.designation])
+  }
+
+  const openTrustRolePopup = (idx) => {
+    setTrustRoleTargetIndex(idx)
+    setIsTrustRoleModalOpen(true)
+  }
+
+  const handleTrustRoleSaved = async (savedRole) => {
+    await fetchRoles()
+    if (savedRole && trustRoleTargetIndex !== null) {
+      const roleId = String(savedRole.id || savedRole._id || '')
+      const roleName = savedRole.name || ''
+      if (roleName) {
+        clearMemberError(`designation_${trustRoleTargetIndex}`)
+        setMemberForm(prev => ({
+          ...prev,
+          membersList: (prev.membersList || []).map((item, i) =>
+            i === trustRoleTargetIndex
+              ? { ...item, role_id: roleId, designation: roleName }
+              : item
+          )
+        }))
+      }
+    }
+    setTrustRoleTargetIndex(null)
+  }
 
   // Trust options for selector
   const trustDropdownOptions = useMemo(() => {
@@ -481,8 +597,6 @@ export default function TrustPage() {
       trust_id: activeTId,
       trust_name: activeTObj?.trust_name || '',
       level: levelFilter !== 'all' ? levelFilter : 'national',
-      role_id: '',
-      designation: '',
       state_id: '',
       state_name: '',
       district_id: '',
@@ -504,6 +618,8 @@ export default function TrustPage() {
           name: '',
           member_id: '',
           mobile: '',
+          designation: '',
+          role_id: '',
           photo: '',
           photoFile: null,
           photoPreview: ''
@@ -531,6 +647,8 @@ export default function TrustPage() {
           name: m.name || '',
           member_id: m.member_id || '',
           mobile: m.mobile || '',
+          designation: m.designation || '',
+          role_id: m.role_id?._id || m.role_id || '',
           photo: m.photo || '',
           photoFile: null,
           photoPreview: m.photo || ''
@@ -549,9 +667,6 @@ export default function TrustPage() {
     // Compulsory field validations
     if (!memberForm.trust_id) {
       errors.trust_id = 'Trust / Organization is required'
-    }
-    if (!memberForm.designation?.trim()) {
-      errors.designation = 'Designation / Role is required'
     }
     if (!memberForm.level) {
       errors.level = 'Organization Hierarchy Level is required'
@@ -578,6 +693,8 @@ export default function TrustPage() {
           name: memberForm.name || '',
           member_id: memberForm.member_id || '',
           mobile: memberForm.mobile || '',
+          designation: memberForm.designation || '',
+          role_id: memberForm.role_id || '',
           photoFile: memberForm.photoFile,
           photo: memberForm.photo || ''
         }])
@@ -588,6 +705,9 @@ export default function TrustPage() {
       }
       if (!item.mobile?.trim()) {
         errors[`mobile_${idx}`] = 'Mobile Number is required'
+      }
+      if (!item.designation?.trim()) {
+        errors[`designation_${idx}`] = 'Designation / Role is required'
       }
     })
 
@@ -604,7 +724,7 @@ export default function TrustPage() {
 
       // Common organization fields
       const commonFields = [
-        'trust_id', 'trust_name', 'level', 'designation', 'role_id',
+        'trust_id', 'trust_name', 'level',
         'state_id', 'state_name', 'district_id', 'district_name',
         'taluka_id', 'taluka_name', 'village_id', 'village_name',
         'address', 'blood_group', 'term_start', 'term_end',
@@ -624,6 +744,10 @@ export default function TrustPage() {
         formData.append('name', single.name.trim())
         formData.append('member_id', single.member_id ? String(single.member_id).trim() : '')
         formData.append('mobile', single.mobile.trim())
+        formData.append('designation', single.designation ? single.designation.trim() : '')
+        if (single.role_id) {
+          formData.append('role_id', single.role_id)
+        }
 
         if (single.photoFile) {
           formData.append('photo', single.photoFile)
@@ -650,6 +774,8 @@ export default function TrustPage() {
             name: item.name.trim(),
             member_id: item.member_id ? String(item.member_id).trim() : '',
             mobile: item.mobile.trim(),
+            designation: item.designation ? item.designation.trim() : '',
+            role_id: item.role_id || '',
             photoKey: item.photoFile ? photoKey : undefined,
             photo: item.photo || ''
           })
@@ -1611,55 +1737,29 @@ export default function TrustPage() {
           maxWidth="max-w-3xl"
         >
           <form onSubmit={handleSaveMember} noValidate className="space-y-4 text-text">
-            {/* Trust and Designation / Role side by side */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary mb-1">
-                  Trust / Organization <span className="text-red-500">*</span>
-                </label>
-                <Select
-                  value={memberForm.trust_id || ''}
-                  error={Boolean(memberErrors.trust_id)}
-                  onChange={(val) => {
-                    clearMemberError('trust_id')
-                    const tObj = trustsList.find(t => String(t._id || t.id) === String(val))
-                    setMemberForm(prev => ({
-                      ...prev,
-                      trust_id: val,
-                      trust_name: tObj?.trust_name || ''
-                    }))
-                  }}
-                  options={trustDropdownOptions}
-                  placeholder="Select Trust / Organization"
-                />
-                {memberErrors.trust_id && (
-                  <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors.trust_id}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-text-secondary mb-1">
-                  Designation / Role <span className="text-red-500">*</span>
-                </label>
-                <Select
-                  value={memberForm.designation || ''}
-                  error={Boolean(memberErrors.designation)}
-                  onChange={(val) => {
-                    clearMemberError('designation')
-                    const foundRole = rolesList.find(r => r.name === val || String(r.id) === String(val))
-                    setMemberForm(prev => ({
-                      ...prev,
-                      role_id: foundRole ? foundRole.id : '',
-                      designation: foundRole ? foundRole.name : val
-                    }))
-                  }}
-                  options={roleDropdownOptions}
-                  placeholder="Select Designation / Role"
-                />
-                {memberErrors.designation && (
-                  <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors.designation}</p>
-                )}
-              </div>
+            {/* Trust / Organization */}
+            <div>
+              <label className="block text-xs font-semibold text-text-secondary mb-1">
+                Trust / Organization <span className="text-red-500">*</span>
+              </label>
+              <Select
+                value={memberForm.trust_id || ''}
+                error={Boolean(memberErrors.trust_id)}
+                onChange={(val) => {
+                  clearMemberError('trust_id')
+                  const tObj = trustsList.find(t => String(t._id || t.id) === String(val))
+                  setMemberForm(prev => ({
+                    ...prev,
+                    trust_id: val,
+                    trust_name: tObj?.trust_name || ''
+                  }))
+                }}
+                options={trustDropdownOptions}
+                placeholder="Select Trust / Organization"
+              />
+              {memberErrors.trust_id && (
+                <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors.trust_id}</p>
+              )}
             </div>
 
             {/* Hierarchy Level Selector */}
@@ -1794,13 +1894,13 @@ export default function TrustPage() {
                           setMemberForm(prev => ({
                             ...prev,
                             taluka_id: val,
-                            taluka_name: tObj?.name || tObj?.taluka || '',
+                            taluka_name: tObj?.name || tObj?.city || tObj?.taluka || '',
                             village_id: '',
                             village_name: ''
                           }))
                         }}
                         placeholder="Select Taluka"
-                        options={availableTalukasForForm.map(t => ({ label: t.name || t.taluka, value: String(t._id || t.id) }))}
+                        options={availableTalukasForForm.map(t => ({ label: t.name || t.city || t.taluka, value: String(t._id || t.id) }))}
                       />
                       {memberErrors.taluka_id && (
                         <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors.taluka_id}</p>
@@ -1944,6 +2044,8 @@ export default function TrustPage() {
                             name: '',
                             member_id: '',
                             mobile: '',
+                            designation: '',
+                            role_id: '',
                             photo: '',
                             photoFile: null,
                             photoPreview: ''
@@ -1979,7 +2081,7 @@ export default function TrustPage() {
                             setMemberErrors(prev => {
                               const updated = {}
                               Object.keys(prev).forEach(k => {
-                                const match = k.match(/^(name|mobile)_(\d+)$/)
+                                const match = k.match(/^(name|mobile|designation)_(\d+)$/)
                                 if (match) {
                                   const [_, field, indexStr] = match
                                   const errorIdx = parseInt(indexStr, 10)
@@ -2045,8 +2147,8 @@ export default function TrustPage() {
                         </label>
                       </div>
 
-                      {/* Member Details: Full Name, Member ID, Mobile */}
-                      <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {/* Member Details: Full Name, Mobile, Member ID, Designation / Role */}
+                      <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-xs font-semibold text-text-secondary mb-1">
                             Full Name <span className="text-red-500">*</span>
@@ -2065,33 +2167,12 @@ export default function TrustPage() {
                               }))
                             }}
                             placeholder="e.g. Ramesh Chaudhary"
-                            className={`w-full h-9 px-3 rounded-lg bg-surface border ${memberErrors[`name_${idx}`] ? 'border-red-500 focus:border-red-500' : 'border-border focus:border-primary/50'
+                            className={`w-full h-10 px-3 rounded-xl bg-surface border ${memberErrors[`name_${idx}`] ? 'border-red-500 focus:border-red-500' : 'border-border focus:border-primary/50'
                               } text-xs text-text focus:outline-none`}
                           />
                           {memberErrors[`name_${idx}`] && (
                             <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors[`name_${idx}`]}</p>
                           )}
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-text-secondary mb-1">
-                            Member ID / Registration
-                          </label>
-                          <input
-                            type="text"
-                            value={m.member_id || ''}
-                            onChange={(e) => {
-                              const val = e.target.value
-                              setMemberForm(prev => ({
-                                ...prev,
-                                membersList: (prev.membersList || []).map((item, i) =>
-                                  i === idx ? { ...item, member_id: val } : item
-                                )
-                              }))
-                            }}
-                            placeholder="e.g. M-1042"
-                            className="w-full h-9 px-3 rounded-lg bg-surface border border-border text-xs text-text focus:outline-none focus:border-primary/50"
-                          />
                         </div>
 
                         <div>
@@ -2112,11 +2193,76 @@ export default function TrustPage() {
                               }))
                             }}
                             placeholder="+91 98765 43210"
-                            className={`w-full h-9 px-3 rounded-lg bg-surface border ${memberErrors[`mobile_${idx}`] ? 'border-red-500 focus:border-red-500' : 'border-border focus:border-primary/50'
+                            className={`w-full h-10 px-3 rounded-xl bg-surface border ${memberErrors[`mobile_${idx}`] ? 'border-red-500 focus:border-red-500' : 'border-border focus:border-primary/50'
                               } text-xs text-text focus:outline-none`}
                           />
                           {memberErrors[`mobile_${idx}`] && (
                             <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors[`mobile_${idx}`]}</p>
+                          )}
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-text-secondary mb-1">
+                            Member ID / Registration
+                          </label>
+                          <input
+                            type="text"
+                            value={m.member_id || ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setMemberForm(prev => ({
+                                ...prev,
+                                membersList: (prev.membersList || []).map((item, i) =>
+                                  i === idx ? { ...item, member_id: val } : item
+                                )
+                              }))
+                            }}
+                            placeholder="e.g. M-1042"
+                            className="w-full h-10 px-3 rounded-xl bg-surface border border-border text-xs text-text focus:outline-none focus:border-primary/50"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-text-secondary mb-1">
+                            Designation / Role <span className="text-red-500">*</span>
+                          </label>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex-1 min-w-0">
+                              <Select
+                                value={m.designation || ''}
+                                error={Boolean(memberErrors[`designation_${idx}`])}
+                                onChange={(val) => {
+                                  clearMemberError(`designation_${idx}`)
+                                  const foundRole = rolesList.find(r => r.name === val || String(r.id) === String(val))
+                                  setMemberForm(prev => ({
+                                    ...prev,
+                                    membersList: (prev.membersList || []).map((item, i) =>
+                                      i === idx
+                                        ? {
+                                            ...item,
+                                            role_id: foundRole ? foundRole.id : '',
+                                            designation: foundRole ? foundRole.name : val
+                                          }
+                                        : item
+                                    )
+                                  }))
+                                }}
+                                options={getRoleDropdownOptions(m.designation)}
+                                placeholder="Select Designation / Role"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openTrustRolePopup(idx)}
+                              title="Add Trust Role"
+                              aria-label="Add Trust Role"
+                              className="h-10 w-10 shrink-0 rounded-xl border border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {memberErrors[`designation_${idx}`] && (
+                            <p className="text-[11px] text-red-500 font-medium mt-1">{memberErrors[`designation_${idx}`]}</p>
                           )}
                         </div>
                       </div>
@@ -2422,6 +2568,19 @@ export default function TrustPage() {
           </form>
         </Modal>
       )}
+
+      {/* ── TRUST ROLE QUICK-ADD MODAL (Exact Role Module Trust Role Popup) ── */}
+      <RoleFormModal
+        isOpen={isTrustRoleModalOpen}
+        onClose={() => {
+          setIsTrustRoleModalOpen(false)
+          setTrustRoleTargetIndex(null)
+        }}
+        defaultRoleType="trust"
+        villages={villages}
+        zIndexClass="z-[60]"
+        onSaved={handleTrustRoleSaved}
+      />
     </div>
   )
 }
