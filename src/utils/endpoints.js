@@ -191,6 +191,105 @@ export const REGISTRATION_ENDPOINTS = {
   UPDATE_STATUS: (id) => `/mobile-registration/admin/${id}/status`
 }
 
+// Application - Guruji Module API Endpoints
+export const GURUJI_ENDPOINTS = {
+  GET_LIST: '/guruji',
+  GET_BY_ID: (id) => `/guruji/${id}`,
+  CREATE: '/guruji',
+  UPDATE: (id) => `/guruji/${id}`,
+  DELETE: (id) => `/guruji/${id}`
+}
+
+// Application - Sant Module API Endpoints
+export const SANT_ENDPOINTS = {
+  GET_LIST: '/sant',
+  GET_BY_ID: (id) => `/sant/${id}`,
+  CREATE: '/sant',
+  UPDATE: (id) => `/sant/${id}`,
+  DELETE: (id) => `/sant/${id}`
+}
+
+// Application - Parche Module API Endpoints
+export const PARCHE_ENDPOINTS = {
+  GET_LIST: '/parche',
+  GET_BY_ID: (id) => `/parche/${id}`,
+  CREATE: '/parche',
+  UPDATE: (id) => `/parche/${id}`,
+  DELETE: (id) => `/parche/${id}`
+}
+
+// Application - Samaj / History Module API Endpoints
+export const SAMAJ_HISTORY_ENDPOINTS = {
+  GET_LIST: '/samaj-history',
+  GET_BY_ID: (id) => `/samaj-history/${id}`,
+  CREATE: '/samaj-history',
+  UPDATE: (id) => `/samaj-history/${id}`,
+  DELETE: (id) => `/samaj-history/${id}`
+}
+
+// Application - Aarti Module API Endpoints
+export const AARTI_ENDPOINTS = {
+  GET_LIST: '/aarti',
+  GET_BY_ID: (id) => `/aarti/${id}`,
+  CREATE: '/aarti',
+  UPDATE: (id) => `/aarti/${id}`,
+  DELETE: (id) => `/aarti/${id}`
+}
+
+// Application - Shubhechha Sandesh Module API Endpoints
+export const SHUBHECHHA_SANDESH_ENDPOINTS = {
+  GET_LIST: '/shubhechha-sandesh',
+  GET_BY_ID: (id) => `/shubhechha-sandesh/${id}`,
+  CREATE: '/shubhechha-sandesh',
+  UPDATE: (id) => `/shubhechha-sandesh/${id}`,
+  DELETE: (id) => `/shubhechha-sandesh/${id}`
+}
+
+// Application - Shok Sandesh Module API Endpoints
+export const SHOK_SANDESH_ENDPOINTS = {
+  GET_LIST: '/shok-sandesh',
+  GET_BY_ID: (id) => `/shok-sandesh/${id}`,
+  CREATE: '/shok-sandesh',
+  UPDATE: (id) => `/shok-sandesh/${id}`,
+  DELETE: (id) => `/shok-sandesh/${id}`
+}
+
+// Application - Mandir Module API Endpoints
+export const MANDIR_ENDPOINTS = {
+  GET_LIST: '/mandir',
+  GET_BY_ID: (id) => `/mandir/${id}`,
+  CREATE: '/mandir',
+  UPDATE: (id) => `/mandir/${id}`,
+  DELETE: (id) => `/mandir/${id}`
+}
+
+// Application - Amara Hero Module API Endpoints
+export const AMARA_HERO_ENDPOINTS = {
+  GET_LIST: '/amara-hero',
+  GET_BY_ID: (id) => `/amara-hero/${id}`,
+  CREATE: '/amara-hero',
+  UPDATE: (id) => `/amara-hero/${id}`,
+  DELETE: (id) => `/amara-hero/${id}`
+}
+
+// Application - Lekh Module API Endpoints
+export const LEKH_ENDPOINTS = {
+  GET_LIST: '/lekh',
+  GET_BY_ID: (id) => `/lekh/${id}`,
+  CREATE: '/lekh',
+  UPDATE: (id) => `/lekh/${id}`,
+  DELETE: (id) => `/lekh/${id}`
+}
+
+// Theme Config - Saujanyashree Module API Endpoints
+export const SAUJANYASHREE_ENDPOINTS = {
+  GET_LIST: '/saujanyashree',
+  GET_BY_ID: (id) => `/saujanyashree/${id}`,
+  CREATE: '/saujanyashree',
+  UPDATE: (id) => `/saujanyashree/${id}`,
+  DELETE: (id) => `/saujanyashree/${id}`
+}
+
 // App Theme API Endpoints
 export const THEME_ENDPOINTS = {
   GET_THEME: '/get_app_theme',
@@ -216,6 +315,17 @@ export default {
   DONATION: DONATION_ENDPOINTS,
   MANDAL: MANDAL_ENDPOINTS,
   MASTER: MASTER_ENDPOINTS,
-  REGISTRATION: REGISTRATION_ENDPOINTS
+  REGISTRATION: REGISTRATION_ENDPOINTS,
+  GURUJI: GURUJI_ENDPOINTS,
+  SANT: SANT_ENDPOINTS,
+  PARCHE: PARCHE_ENDPOINTS,
+  SAMAJ_HISTORY: SAMAJ_HISTORY_ENDPOINTS,
+  AARTI: AARTI_ENDPOINTS,
+  SHUBHECHHA_SANDESH: SHUBHECHHA_SANDESH_ENDPOINTS,
+  SHOK_SANDESH: SHOK_SANDESH_ENDPOINTS,
+  SAUJANYASHREE: SAUJANYASHREE_ENDPOINTS,
+  MANDIR: MANDIR_ENDPOINTS,
+  AMARA_HERO: AMARA_HERO_ENDPOINTS,
+  LEKH: LEKH_ENDPOINTS
 }
 

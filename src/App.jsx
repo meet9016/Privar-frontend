@@ -18,6 +18,16 @@ import CommitteeMembers from './pages/CommitteeMembers'
 import Roles from './pages/Roles'
 import ContentPage from './pages/ContentPage'
 import TrustPage from './pages/TrustPage'
+import Guruji from './pages/Guruji'
+import Sant from './pages/Sant'
+import Parche from './pages/Parche'
+import SamajHistory from './pages/SamajHistory'
+import Aarti from './pages/Aarti'
+import ShubhechhaSandesh from './pages/ShubhechhaSandesh'
+import ShokSandesh from './pages/ShokSandesh'
+import Mandir from './pages/Mandir'
+import AmaraHero from './pages/AmaraHero'
+import Lekh from './pages/Lekh'
 import Events from './pages/Events'
 import EventRegistrations from './pages/EventRegistration'
 import MasterPage from './pages/MasterPage'
@@ -125,10 +135,34 @@ export default function App() {
               <Route path="feedback" element={<Navigate to="/admin/media?tab=feedback" replace />} />
               <Route path="festivals" element={<Navigate to="/admin/media?tab=festivals" replace />} />
               <Route path="suvichar" element={<Navigate to="/admin/settings?tab=suvichar" replace />} />
+              <Route path="saujanyashree" element={<Navigate to="/admin/settings?tab=saujanyashree" replace />} />
               <Route path="donations" element={<Navigate to="/admin/engagements?tab=donations" replace />} />
               <Route path="mandal" element={<Navigate to="/admin/engagements?tab=contribution" replace />} />
               <Route path="masters/:type" element={<MasterRoute />} />
               <Route path="bank-details" element={<PermissionRoute permission="masters.list"><ContentPage type="bank-details" /></PermissionRoute>} />
+
+              {/* Application Module */}
+              <Route path="application" element={<Navigate to="/admin/application/guruji" replace />} />
+              <Route path="application/guruji" element={<PermissionRoute permission="guruji.list"><Guruji /></PermissionRoute>} />
+              <Route path="guruji" element={<Navigate to="/admin/application/guruji" replace />} />
+              <Route path="application/sant" element={<PermissionRoute permission="sant.list"><Sant /></PermissionRoute>} />
+              <Route path="sant" element={<Navigate to="/admin/application/sant" replace />} />
+              <Route path="application/parche" element={<PermissionRoute permission="parche.list"><Parche /></PermissionRoute>} />
+              <Route path="parche" element={<Navigate to="/admin/application/parche" replace />} />
+              <Route path="application/samaj-history" element={<PermissionRoute permission="samaj-history.list"><SamajHistory /></PermissionRoute>} />
+              <Route path="samaj-history" element={<Navigate to="/admin/application/samaj-history" replace />} />
+              <Route path="application/aarti" element={<PermissionRoute permission="aarti.list"><Aarti /></PermissionRoute>} />
+              <Route path="aarti" element={<Navigate to="/admin/application/aarti" replace />} />
+              <Route path="application/shubhechha-sandesh" element={<PermissionRoute permission="shubhechha-sandesh.list"><ShubhechhaSandesh /></PermissionRoute>} />
+              <Route path="shubhechha-sandesh" element={<Navigate to="/admin/application/shubhechha-sandesh" replace />} />
+              <Route path="application/shok-sandesh" element={<PermissionRoute permission="shok-sandesh.list"><ShokSandesh /></PermissionRoute>} />
+              <Route path="shok-sandesh" element={<Navigate to="/admin/application/shok-sandesh" replace />} />
+              <Route path="application/mandir" element={<PermissionRoute permission="mandir.list"><Mandir /></PermissionRoute>} />
+              <Route path="mandir" element={<Navigate to="/admin/application/mandir" replace />} />
+              <Route path="application/amara-hero" element={<PermissionRoute permission="amara-hero.list"><AmaraHero /></PermissionRoute>} />
+              <Route path="amara-hero" element={<Navigate to="/admin/application/amara-hero" replace />} />
+              <Route path="application/lekh" element={<PermissionRoute permission="lekh.list"><Lekh /></PermissionRoute>} />
+              <Route path="lekh" element={<Navigate to="/admin/application/lekh" replace />} />
 
               {/* Other standalone routes */}
               <Route path="trust" element={<TrustPage />} />

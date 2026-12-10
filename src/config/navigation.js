@@ -17,7 +17,8 @@ import {
   UserPlus,
   MessageSquare,
   Quote,
-  Landmark
+  Landmark,
+  Award
 } from 'lucide-react'
 
 export const coreNavigation = [
@@ -76,6 +77,19 @@ export const masterNavigation = [
   { type: 'expense-category', label: 'Expense Category', permission: 'masters.list' }
 ]
 
+export const applicationNavigation = [
+  { type: 'guruji', to: '/admin/application/guruji', label: 'Guruji', icon: BookOpen, title: 'Guruji', permission: 'guruji.list' },
+  { type: 'sant', to: '/admin/application/sant', label: 'Sant', icon: BookOpen, title: 'Sant', permission: 'sant.list' },
+  { type: 'parche', to: '/admin/application/parche', label: 'Parche', icon: BookOpen, title: 'Parche', permission: 'parche.list' },
+  { type: 'samaj-history', to: '/admin/application/samaj-history', label: 'Samaj / History', icon: BookOpen, title: 'Samaj / History', permission: 'samaj-history.list' },
+  { type: 'aarti', to: '/admin/application/aarti', label: 'Aarti', icon: BookOpen, title: 'Aarti', permission: 'aarti.list' },
+  { type: 'shubhechha-sandesh', to: '/admin/application/shubhechha-sandesh', label: 'Shubhechha Sandesh', icon: BookOpen, title: 'Shubhechha Sandesh', permission: 'shubhechha-sandesh.list' },
+  { type: 'shok-sandesh', to: '/admin/application/shok-sandesh', label: 'Shok Sandesh', icon: BookOpen, title: 'Shok Sandesh', permission: 'shok-sandesh.list' },
+  { type: 'mandir', to: '/admin/application/mandir', label: 'Mandir', icon: Landmark, title: 'Mandir', permission: 'mandir.list' },
+  { type: 'amara-hero', to: '/admin/application/amara-hero', label: 'Amara Hero', icon: Award, title: 'Amara Hero', permission: 'amara-hero.list' },
+  { type: 'lekh', to: '/admin/application/lekh', label: 'Lekh', icon: FileText, title: 'Lekh', permission: 'lekh.list' }
+]
+
 export const configurationNavigation = [
   { to: '/admin/settings', label: 'Theme Config', icon: Settings, title: 'Theme Customizer', permission: 'settings.edit' },
   { to: '/documentation', label: 'Tutorial', icon: BookOpen, title: 'System Tutorial' }
@@ -88,6 +102,7 @@ export const routeTitles = [
   ...mediaNavigation,
   ...engagementNavigation,
   ...trustNavigation,
+  ...applicationNavigation,
   ...configurationNavigation
 ].reduce((acc, item) => ({ ...acc, [item.to]: item.title }), {})
 

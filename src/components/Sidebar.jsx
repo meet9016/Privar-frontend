@@ -1,9 +1,9 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { Database, Layers, Activity, CalendarDays, Briefcase, Landmark } from 'lucide-react'
+import { Database, Layers, Activity, CalendarDays, Briefcase, Landmark, Smartphone } from 'lucide-react'
 import { AuthContext } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
-import { configurationNavigation, coreNavigation, masterNavigation, mediaNavigation, engagementNavigation, activityNavigation, servicesNavigation } from '../config/navigation'
+import { configurationNavigation, coreNavigation, masterNavigation, mediaNavigation, engagementNavigation, activityNavigation, servicesNavigation, applicationNavigation } from '../config/navigation'
 import { hasPermission } from '../lib/permissions'
 import {  getCommunityFullName, getSubdomainTenant, assetUrl } from '../lib/api'
 
@@ -143,6 +143,7 @@ export default function Sidebar({ isOpen, onClose }) {
   }, [])
 
   const visibleMasterNavigation = masterNavigation.filter((item) => hasPermission(user, item.permission))
+  const visibleApplicationNavigation = applicationNavigation.filter((item) => hasPermission(user, item.permission))
   const visibleConfigurationNavigation = configurationNavigation.filter((item) => hasPermission(user, item.permission))
   const visibleMediaNavigation = mediaNavigation.filter((item) => hasPermission(user, item.permission))
   const visibleEngagementNavigation = engagementNavigation.filter((item) => hasPermission(user, item.permission))
@@ -240,6 +241,16 @@ export default function Sidebar({ isOpen, onClose }) {
             label="Masters"
             items={visibleMasterNavigation}
             parentPath="/admin/masters"
+            onItemClick={handleLinkClick}
+          />
+        )}
+
+        {visibleApplicationNavigation.length > 0 && (
+          <CollapsibleFolder
+            icon={Smartphone}
+            label="Application"
+            items={visibleApplicationNavigation}
+            parentPath="/admin/application"
             onItemClick={handleLinkClick}
           />
         )}

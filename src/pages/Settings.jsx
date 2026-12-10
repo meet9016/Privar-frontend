@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ContentPage from './ContentPage'
+import SaujanyashreeTab from '../components/SaujanyashreeTab'
 import {
   Settings, Save, Sparkles, RefreshCw, Info,
   Upload, X, Globe, Smartphone, Star,
@@ -243,11 +244,11 @@ export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabFromUrl = searchParams.get('tab')
   const [activeTab, setActiveTab] = useState(
-    tabFromUrl && ['branding', 'theme', 'suvichar'].includes(tabFromUrl) ? tabFromUrl : 'branding'
+    tabFromUrl && ['branding', 'theme', 'suvichar', 'saujanyashree'].includes(tabFromUrl) ? tabFromUrl : 'branding'
   )
 
   useEffect(() => {
-    if (tabFromUrl && ['branding', 'theme', 'suvichar'].includes(tabFromUrl)) {
+    if (tabFromUrl && ['branding', 'theme', 'suvichar', 'saujanyashree'].includes(tabFromUrl)) {
       setActiveTab(tabFromUrl)
     }
   }, [tabFromUrl])
@@ -417,6 +418,7 @@ export default function SettingsPage() {
           { key: 'branding', label: 'Branding & Info', icon: Building2 },
           { key: 'theme', label: 'Theme Colors', icon: Settings },
           { key: 'suvichar', label: 'Suvichar', icon: Quote },
+          { key: 'saujanyashree', label: 'Saujanyashree', icon: ImageIcon },
         ].map(tab => (
           <button
             key={tab.key}
@@ -435,6 +437,8 @@ export default function SettingsPage() {
 
       {activeTab === 'suvichar' ? (
         <ContentPage type="suvichar" />
+      ) : activeTab === 'saujanyashree' ? (
+        <SaujanyashreeTab />
       ) : (
         <form onSubmit={handleSubmit}>
 
