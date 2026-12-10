@@ -14,7 +14,8 @@ import {
   HeartHandshake,
   IndianRupee,
   BookOpen,
-  Flower2
+  Flower2,
+  CreditCard
 } from 'lucide-react'
 
 export const coreNavigation = [
@@ -49,6 +50,7 @@ export const engagementNavigation = [
   { to: '/admin/mandal', label: 'Monthly Contribution', icon: CalendarDays, title: 'Monthly Contribution', permission: 'expenses.list' },
   { to: '/admin/expenses', label: 'Expenses', icon: IndianRupee, title: 'Expenses', permission: 'expenses.list' },
   { to: '/admin/donations', label: 'Donations', icon: HeartHandshake, title: 'Donations', permission: 'donations.list' },
+  { to: '/admin/engagements?tab=rayzorpay', label: 'Razorpay', icon: CreditCard, title: 'Razorpay Payments', permission: ['razorpay.list', 'donations.list', 'expenses.list'] },
 ]
 
 export const masterNavigation = [

@@ -125,6 +125,8 @@ export default function App() {
           <Route path="festivals" element={<Navigate to="/admin/media?tab=festivals" replace />} />
           <Route path="donations" element={<Navigate to="/admin/engagements?tab=donations" replace />} />
           <Route path="mandal" element={<Navigate to="/admin/engagements?tab=contribution" replace />} />
+          <Route path="rayzorpay" element={<Navigate to="/admin/engagements?tab=rayzorpay" replace />} />
+          <Route path="razorpay" element={<Navigate to="/admin/engagements?tab=rayzorpay" replace />} />
           <Route path="masters/:type" element={<MasterRoute />} />
           <Route path="bank-details" element={<PermissionRoute permission="masters.list"><ContentPage type="bank-details" /></PermissionRoute>} />
           <Route path="certificates" element={<CertificatePage />} />

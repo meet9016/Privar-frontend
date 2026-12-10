@@ -11,6 +11,7 @@ import News from './News'
 import Mandal from './Mandal'
 import MasterPage from './MasterPage'
 import AppealsAdminPage from './AppealsAdminPage'
+import Razorpay from './Razorpay'
 import { AuthContext } from '../context/AuthContext'
 import { hasPermission } from '../lib/permissions'
 import {
@@ -20,7 +21,7 @@ import {
   engagementNavigation,
   masterNavigation
 } from '../config/navigation'
-import { Database, CalendarDays } from 'lucide-react'
+import { Database, CalendarDays, CreditCard } from 'lucide-react'
 
 export const ActivitiesPage = () => {
   const { user } = useContext(AuthContext)
@@ -63,7 +64,8 @@ export const EngagementsPage = () => {
   const tabs = useMemo(() => [
     { id: 'expenses', label: 'Expenses', icon: engagementNavigation.find(n => n.to?.includes('expenses'))?.icon, permission: 'expenses.list', component: (props) => <Expenses {...props} /> },
     { id: 'donations', label: 'Donations', icon: engagementNavigation.find(n => n.to?.includes('donations'))?.icon, permission: 'donations.list', component: (props) => <Donations {...props} /> },
-    { id: 'contribution', label: 'Monthly Contribution', icon: engagementNavigation.find(n => n.to?.includes('mandal'))?.icon || CalendarDays, permission: 'expenses.list', component: (props) => <Mandal {...props} /> }
+    { id: 'contribution', label: 'Monthly Contribution', icon: engagementNavigation.find(n => n.to?.includes('mandal'))?.icon || CalendarDays, permission: 'expenses.list', component: (props) => <Mandal {...props} /> },
+    { id: 'rayzorpay', label: 'Razorpay', icon: CreditCard, permission: ['razorpay.list', 'donations.list', 'expenses.list'], component: (props) => <Razorpay {...props} /> }
   ].filter(t => hasPermission(user, t.permission)), [user])
 
   return tabs.length > 0 ? <TabbedPage title="Expense & Donations" tabs={tabs} storageKey="engagements" /> : null
