@@ -247,17 +247,17 @@ export default function TrustPage() {
       const talukaList = tRes.status === 'fulfilled' ? (tRes.value.data?.data || tRes.value.data || []) : []
       const mergedTalukas = []
       const seenKeys = new Set()
-      ;[...(Array.isArray(cityList) ? cityList : []), ...(Array.isArray(talukaList) ? talukaList : [])].forEach(item => {
-        const idKey = String(item._id || item.id || '').trim()
-        const nameKey = String(item.name || item.city || item.taluka || '').trim().toLowerCase()
-        const parentKey = String(item.district_id || item.parent_id || '').trim().toLowerCase()
-        const compositeKey = idKey || `${nameKey}::${parentKey}`
-        if (!compositeKey || seenKeys.has(compositeKey)) return
-        if (nameKey && seenKeys.has(`name:${nameKey}::${parentKey}`)) return
-        seenKeys.add(compositeKey)
-        if (nameKey) seenKeys.add(`name:${nameKey}::${parentKey}`)
-        mergedTalukas.push(item)
-      })
+        ;[...(Array.isArray(cityList) ? cityList : []), ...(Array.isArray(talukaList) ? talukaList : [])].forEach(item => {
+          const idKey = String(item._id || item.id || '').trim()
+          const nameKey = String(item.name || item.city || item.taluka || '').trim().toLowerCase()
+          const parentKey = String(item.district_id || item.parent_id || '').trim().toLowerCase()
+          const compositeKey = idKey || `${nameKey}::${parentKey}`
+          if (!compositeKey || seenKeys.has(compositeKey)) return
+          if (nameKey && seenKeys.has(`name:${nameKey}::${parentKey}`)) return
+          seenKeys.add(compositeKey)
+          if (nameKey) seenKeys.add(`name:${nameKey}::${parentKey}`)
+          mergedTalukas.push(item)
+        })
       setTalukas(mergedTalukas)
 
       if (vRes.status === 'fulfilled') setVillages(vRes.value.data?.data || vRes.value.data || [])
@@ -1572,132 +1572,126 @@ export default function TrustPage() {
               <div
                 ref={cardPrintRef}
                 id="printable-id-card"
-                className="w-[330px] rounded-2xl overflow-hidden bg-white text-slate-800 shadow-xl border border-slate-200/90 relative select-none flex flex-col justify-between"
+                className="w-[324px] rounded-[18px] overflow-hidden bg-white text-slate-900 shadow-xl border border-slate-200/90 relative select-none flex flex-col justify-between"
               >
-                {/* ── SINGLE-SIDED OFFICIAL ID CARD ── */}
-                <div className="flex flex-col justify-between h-full">
-                  {/* Top Branded Navy Header */}
-                  <div className="relative bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 px-3.5 py-2.5 text-white">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-full bg-white p-0.5 shrink-0 shadow-sm flex items-center justify-center">
+                {/* ── SINGLE-SIDED OFFICIAL ID CARD (Curved Navy & Green Header Design) ── */}
+                <div className="flex flex-col justify-between h-full bg-white">
+                  {/* Top Curved Navy Blue Header with Emerald Green Wave */}
+                  <div className="relative px-3 pt-3 pb-7 text-white overflow-hidden">
+                    <svg
+                      viewBox="0 0 324 116"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                      className="absolute inset-0 w-full h-full pointer-events-none"
+                    >
+                      <defs>
+                        <linearGradient id="trustCardNavyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#071a47" />
+                          <stop offset="50%" stopColor="#0d2c73" />
+                          <stop offset="100%" stopColor="#071a47" />
+                        </linearGradient>
+                      </defs>
+                      {/* Emerald green curved accent ribbon */}
+                      <path
+                        d="M0,0 L324,0 L324,90 Q162,122 0,90 Z"
+                        fill="#008c45"
+                      />
+                      {/* Deep royal navy header */}
+                      <path
+                        d="M0,0 L324,0 L324,82 Q162,113 0,82 Z"
+                        fill="url(#trustCardNavyGrad)"
+                      />
+                    </svg>
+
+                    <div className="relative z-10 flex items-center gap-2">
+                      {/* Left Circular Trust Logo */}
+                      <div className="w-11 h-11 rounded-full bg-white p-0.5 shrink-0 shadow-sm ring-2 ring-white/25 flex items-center justify-center overflow-hidden">
                         {idCardTrust?.logo ? (
                           <img src={idCardTrust.logo} alt="Trust Logo" className="w-full h-full object-cover rounded-full" />
                         ) : (
-                          <Landmark className="w-4 h-4 text-primary" />
+                          <Landmark className="w-5 h-5 text-[#0a2259]" />
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-semibold tracking-wide text-white leading-tight uppercase truncate" title={idCardTrust?.trust_name}>
+
+                      {/* Center Trust Name & Subtitle */}
+                      <div className="min-w-0 flex-1 text-center px-0.5">
+                        <h4
+                          className="text-[11.5px] font-extrabold tracking-wide text-white leading-tight uppercase line-clamp-2"
+                          title={idCardTrust?.trust_name}
+                        >
                           {idCardTrust?.trust_name || 'Shree Chaudhary Parivar Trust'}
                         </h4>
-                        <p className="text-[10px] font-normal text-slate-300 tracking-wider pt-0.5">
-                          REG. NO: {idCardTrust?.registration_number || 'E/12345/GUJ'}
+                        <p className="text-[9px] font-medium text-blue-100/95 tracking-wide pt-0.5 truncate">
+                          Reg. No: {idCardTrust?.registration_number || 'E/12345/GUJ'}
                         </p>
                       </div>
-                    </div>
 
-                    {/* Accent Strip & Level Badge */}
-                    <div className="flex items-center justify-between mt-1.5 pt-1 border-t border-white/10 text-[9px]">
-                      <span className="font-medium text-amber-300 tracking-wider uppercase">
-                        Identity Card
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md font-semibold text-[9px] uppercase tracking-wider bg-amber-400 text-slate-950 shadow-2xs">
-                        {idCardMember.level_label || `${idCardMember.level} Level`}
-                      </span>
+                      {/* Right Circular Official Seal */}
+                      <div
+                        className="w-10 h-10 rounded-full bg-white p-0.5 shrink-0 shadow-sm ring-2 ring-rose-500/80 flex items-center justify-center"
+                        title={idCardMember.is_verified ? 'Verified Member' : 'Official Trust Seal'}
+                      >
+                        <div className="w-full h-full rounded-full border border-dashed border-[#0d2c73]/50 flex flex-col items-center justify-center bg-slate-50">
+                          <ShieldCheck className={`w-4 h-4 ${idCardMember.is_verified ? 'text-[#008c45]' : 'text-[#0d2c73]'}`} />
+                          <span className="text-[6px] font-extrabold tracking-tighter text-[#0d2c73] uppercase leading-none mt-0.5">
+                            {idCardMember.is_verified ? 'VERIFIED' : 'TRUST'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="absolute bottom-0 inset-x-0 h-0.5 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500" />
                   </div>
 
-                  {/* Member Profile Section */}
-                  <div className="px-3.5 py-2.5 space-y-2">
-                    {/* Photo with clean ring */}
-                    <div className="flex justify-center">
-                      <div className="relative">
-                        <div className="w-16 h-16 rounded-xl p-0.5 bg-gradient-to-b from-blue-600/30 to-slate-300 shadow-sm">
-                          <div className="w-full h-full rounded-[10px] overflow-hidden bg-slate-100 flex items-center justify-center">
-                            {idCardMember.photo ? (
-                              <img
-                                src={idCardMember.photo}
-                                alt={idCardMember.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <Users className="w-7 h-7 text-slate-400" />
-                            )}
-                          </div>
-                        </div>
-                        {idCardMember.is_verified && (
-                          <div className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white shadow-xs" title="Verified Member">
-                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          </div>
-                        )}
-                      </div>
+                  {/* Center Portrait Photo & Core Identity */}
+                  <div className="px-4 pt-1 pb-2 flex flex-col items-center">
+                    {/* Clean Rectangular Portrait Photo */}
+                    <div className="w-[112px] h-[132px] rounded-[4px] overflow-hidden bg-slate-100 border border-slate-200 shadow-xs flex items-center justify-center">
+                      {idCardMember.photo ? (
+                        <img
+                          src={idCardMember.photo}
+                          alt={idCardMember.name}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <Users className="w-12 h-12 text-slate-300" />
+                      )}
                     </div>
 
-                    {/* Name, Designation, and Card No */}
-                    <div className="text-center space-y-0.5">
-                      <h3 className="text-sm font-bold text-slate-900 tracking-tight leading-snug">
+                    {/* Bold Centered Name, Designation & ID No */}
+                    <div className="text-center mt-2.5 space-y-0.5 w-full">
+                      <h3 className="text-[16px] font-extrabold text-slate-950 uppercase tracking-wide leading-tight break-words">
                         {idCardMember.name}
                       </h3>
-                      <div>
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
-                          {idCardMember.designation}
-                        </span>
-                      </div>
-                      <p className="text-[10px] font-medium text-slate-500 tracking-wide">
-                        ID: <span className="text-slate-800 font-semibold">{idCardMember.card_number}</span>
+                      <p className="text-[11.5px] font-bold text-slate-800 uppercase tracking-wide leading-snug">
+                        {idCardMember.designation}
+                      </p>
+                      <p className="text-[11.5px] font-bold text-slate-900 uppercase tracking-wider pt-0.5">
+                        ID NO : <span>{idCardMember.card_number}</span>
                       </p>
                     </div>
 
-                    {/* Details Grid */}
-                    <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 px-2.5 py-2 text-[11px] space-y-1">
-                      {idCardMember.state_name && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-500 font-medium">State</span>
-                          <span className="font-semibold text-slate-800">{idCardMember.state_name}</span>
-                        </div>
-                      )}
-                      {idCardMember.district_name && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-500 font-medium">District</span>
-                          <span className="font-semibold text-slate-800">{idCardMember.district_name}</span>
-                        </div>
-                      )}
-                      {(idCardMember.taluka_name || idCardMember.village_name) && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-slate-500 font-medium">Area / Village</span>
-                          <span className="font-semibold text-slate-800 truncate max-w-[170px]" title={[idCardMember.village_name, idCardMember.taluka_name].filter(Boolean).join(', ')}>
-                            {[idCardMember.village_name, idCardMember.taluka_name].filter(Boolean).join(', ')}
-                          </span>
-                        </div>
-                      )}
-                      {idCardMember.address && (
-                        <div className="flex justify-between items-start gap-2 pt-0.5 border-t border-slate-200/60 text-[11px]">
-                          <span className="text-slate-500 font-medium shrink-0">Address</span>
-                          <span className="font-semibold text-slate-800 text-right leading-tight break-words max-w-[180px]">
-                            {idCardMember.address}
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex justify-between items-center pt-0.5 border-t border-slate-200/60 text-[11px]">
-                        <span className="text-slate-500 font-medium">Contact</span>
-                        <span className="font-semibold text-slate-800">
-                          {idCardMember.is_mobile_public ? idCardMember.mobile : '●●●●●●●●●●'}
+                    {/* Compact Member Details */}
+                    <div className="w-full mt-2.5 pt-2 border-t border-slate-200/80 space-y-1 text-[10.5px]">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500 font-medium shrink-0">Level</span>
+                        <span className="font-semibold text-slate-800 text-right">
+                          {idCardMember.level_label || `${idCardMember.level} Level`}
                         </span>
                       </div>
-                      <div className="flex justify-between items-center text-[11px]">
-                        <span className="text-slate-500 font-medium">Valid From</span>
-                        <span className="font-semibold text-slate-700">
-                          {idCardMember.term_start ? new Date(idCardMember.term_start).toLocaleDateString() : '-'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Bottom Security Strip */}
-                  <div className="px-3.5 py-1.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-[9px] text-slate-500">
-                    <span className="tracking-wider font-semibold">SECURE VERIFIED</span>
-                    <span className="font-semibold text-slate-700">OFFICIAL MEMBER</span>
+                      {(idCardMember.village_name || idCardMember.taluka_name || idCardMember.district_name || idCardMember.state_name) && (
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="text-slate-500 font-medium shrink-0">Area</span>
+                          <span
+                            className="font-semibold text-slate-800 text-right leading-tight break-words max-w-[205px]"
+                            title={[idCardMember.village_name, idCardMember.taluka_name, idCardMember.district_name, idCardMember.state_name].filter(Boolean).join(', ')}
+                          >
+                            {[idCardMember.village_name, idCardMember.taluka_name, idCardMember.district_name, idCardMember.state_name]
+                              .filter(Boolean)
+                              .join(', ')}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2239,10 +2233,10 @@ export default function TrustPage() {
                                     membersList: (prev.membersList || []).map((item, i) =>
                                       i === idx
                                         ? {
-                                            ...item,
-                                            role_id: foundRole ? foundRole.id : '',
-                                            designation: foundRole ? foundRole.name : val
-                                          }
+                                          ...item,
+                                          role_id: foundRole ? foundRole.id : '',
+                                          designation: foundRole ? foundRole.name : val
+                                        }
                                         : item
                                     )
                                   }))
