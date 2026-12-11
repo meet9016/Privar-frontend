@@ -20,7 +20,7 @@ import {
   CreditCard,
   QrCode
 } from 'lucide-react'
-import api from '../lib/api'
+import api, { assetUrl } from '../lib/api'
 import { toast } from 'sonner'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -932,13 +932,46 @@ export default function TrustPage() {
   // Member Trust for ID Card
   const idCardTrust = useMemo(() => {
     if (!idCardMember) return currentTrust || {}
-    return (
-      idCardMember.trust ||
-      trustsList.find(t => String(t._id || t.id) === String(idCardMember.trust_id?._id || idCardMember.trust_id)) ||
-      currentTrust ||
-      {}
-    )
+    const trustId = idCardMember.trust_id?._id || idCardMember.trust_id || idCardMember.trust?._id || idCardMember.trust?.id
+    const matchedFromList = trustsList.find(t => String(t._id || t.id) === String(trustId))
+    const base = matchedFromList || currentTrust || {}
+    const populated = idCardMember.trust || {}
+    return {
+      ...base,
+      ...populated,
+      trust_name: populated.trust_name || base.trust_name || idCardMember.trust_name || '',
+      logo: populated.logo || base.logo || '',
+      contact_number: populated.contact_number || base.contact_number || '',
+      registration_number: populated.registration_number || base.registration_number || ''
+    }
   }, [idCardMember, trustsList, currentTrust])
+
+  const idCardLogo = useMemo(() => {
+    if (idCardTrust?.logo) return idCardTrust.logo
+    const webLogo = typeof window !== 'undefined' ? localStorage.getItem('web_webLogo') || '' : ''
+    return webLogo ? assetUrl(webLogo) : ''
+  }, [idCardTrust])
+
+  const idCardHelpline = useMemo(() => {
+    if (idCardTrust?.contact_number) return idCardTrust.contact_number
+    const webPhone = typeof window !== 'undefined' ? localStorage.getItem('web_phone') || '' : ''
+    return webPhone || ''
+  }, [idCardTrust])
+
+  const idCardArea = useMemo(() => {
+    if (!idCardMember) return ''
+    return [
+      idCardMember.village_name,
+      idCardMember.taluka_name,
+      idCardMember.district_name,
+      idCardMember.state_name
+    ].filter(Boolean).join(', ')
+  }, [idCardMember])
+
+  const idCardAddress = useMemo(() => {
+    if (!idCardMember) return '-'
+    return idCardMember.address?.trim() || idCardArea || '-'
+  }, [idCardMember, idCardArea])
 
   return (
     <div className="space-y-5 text-text">
@@ -1606,8 +1639,8 @@ export default function TrustPage() {
                     <div className="relative z-10 flex items-center gap-2">
                       {/* Left Circular Trust Logo */}
                       <div className="w-11 h-11 rounded-full bg-white p-0.5 shrink-0 shadow-sm ring-2 ring-white/25 flex items-center justify-center overflow-hidden">
-                        {idCardTrust?.logo ? (
-                          <img src={idCardTrust.logo} alt="Trust Logo" className="w-full h-full object-cover rounded-full" />
+                        {idCardLogo ? (
+                          <img src={idCardLogo} alt="Trust Logo" className="w-full h-full object-cover rounded-full" />
                         ) : (
                           <Landmark className="w-5 h-5 text-[#0a2259]" />
                         )}
@@ -1619,7 +1652,7 @@ export default function TrustPage() {
                           className="text-[11.5px] font-extrabold tracking-wide text-white leading-tight uppercase line-clamp-2"
                           title={idCardTrust?.trust_name}
                         >
-                          {idCardTrust?.trust_name || 'Shree Chaudhary Parivar Trust'}
+                          {idCardTrust?.trust_name || idCardMember.trust_name || 'Shree Chaudhary Parivar Trust'}
                         </h4>
                         <p className="text-[9px] font-medium text-blue-100/95 tracking-wide pt-0.5 truncate">
                           Reg. No: {idCardTrust?.registration_number || 'E/12345/GUJ'}
@@ -1642,7 +1675,7 @@ export default function TrustPage() {
                   </div>
 
                   {/* Center Portrait Photo & Core Identity */}
-                  <div className="px-4 pt-1 pb-2 flex flex-col items-center">
+                  <div className="px-4 pt-1 pb-3 flex flex-col items-center">
                     {/* Clean Rectangular Portrait Photo */}
                     <div className="w-[112px] h-[132px] rounded-[4px] overflow-hidden bg-slate-100 border border-slate-200 shadow-xs flex items-center justify-center">
                       {idCardMember.photo ? (
@@ -1665,12 +1698,29 @@ export default function TrustPage() {
                         {idCardMember.designation}
                       </p>
                       <p className="text-[11.5px] font-bold text-slate-900 uppercase tracking-wider pt-0.5">
-                        ID NO : <span>{idCardMember.card_number}</span>
+                        ID NO : <span>{idCardMember.card_number || idCardMember.member_id || '-'}</span>
                       </p>
                     </div>
 
                     {/* Compact Member Details */}
                     <div className="w-full mt-2.5 pt-2 border-t border-slate-200/80 space-y-1 text-[10.5px]">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500 font-medium shrink-0">Mobile</span>
+                        <span className="font-semibold text-slate-800 text-right">
+                          {idCardMember.mobile || '-'}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="text-slate-500 font-medium shrink-0">Address</span>
+                        <span
+                          className="font-semibold text-slate-800 text-right leading-tight break-words max-w-[205px]"
+                          title={idCardAddress}
+                        >
+                          {idCardAddress}
+                        </span>
+                      </div>
+
                       <div className="flex justify-between items-center gap-2">
                         <span className="text-slate-500 font-medium shrink-0">Level</span>
                         <span className="font-semibold text-slate-800 text-right">
@@ -1678,19 +1728,24 @@ export default function TrustPage() {
                         </span>
                       </div>
 
-                      {(idCardMember.village_name || idCardMember.taluka_name || idCardMember.district_name || idCardMember.state_name) && (
+                      {idCardArea && idCardMember.address?.trim() && idCardArea !== idCardMember.address.trim() && (
                         <div className="flex justify-between items-start gap-2">
                           <span className="text-slate-500 font-medium shrink-0">Area</span>
                           <span
                             className="font-semibold text-slate-800 text-right leading-tight break-words max-w-[205px]"
-                            title={[idCardMember.village_name, idCardMember.taluka_name, idCardMember.district_name, idCardMember.state_name].filter(Boolean).join(', ')}
+                            title={idCardArea}
                           >
-                            {[idCardMember.village_name, idCardMember.taluka_name, idCardMember.district_name, idCardMember.state_name]
-                              .filter(Boolean)
-                              .join(', ')}
+                            {idCardArea}
                           </span>
                         </div>
                       )}
+
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="text-slate-500 font-medium shrink-0">Helpline</span>
+                        <span className="font-semibold text-slate-800 text-right">
+                          {idCardHelpline || '-'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
