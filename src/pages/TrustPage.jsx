@@ -18,7 +18,8 @@ import {
   RefreshCw,
   Upload,
   CreditCard,
-  QrCode
+  QrCode,
+  Image as ImageIcon
 } from 'lucide-react'
 import api, { assetUrl } from '../lib/api'
 import { toast } from 'sonner'
@@ -33,6 +34,7 @@ import { confirm } from '../lib/confirm'
 import { COMMITTEE_ENDPOINTS } from '../utils/endpoints'
 import { normalizeRoles, unwrapApiData } from '../lib/roles'
 import RoleFormModal from '../components/RoleFormModal'
+import TrustDirectoryPoster from '../components/TrustDirectoryPoster'
 
 // Standard Role Badge Color Match with Committee Members module
 const getRoleBadgeColor = (roleName) => {
@@ -158,6 +160,11 @@ export default function TrustPage() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
+  // All Registered Trusts Directory Poster State
+  const [allTrustMembersMap, setAllTrustMembersMap] = useState({})
+  const [allTrustMembersLoading, setAllTrustMembersLoading] = useState(false)
+  const [posterModalTrust, setPosterModalTrust] = useState(null)
+
   // Active Selected Trust Object
   const currentTrust = useMemo(() => {
     if (!trustsList || trustsList.length === 0) return null
@@ -172,6 +179,7 @@ export default function TrustPage() {
     fetchTrusts()
     fetchRoles()
     fetchMasters()
+    fetchAllTrustsMembersDirectory()
   }, [])
 
   // Refetch members & stats whenever filters or selected trust change
@@ -288,6 +296,37 @@ export default function TrustPage() {
     } finally {
       setMembersLoading(false)
     }
+  }
+
+  // ── FETCH ALL TRUSTS MEMBERS FOR DIRECTORY POSTER ──────────────
+  const fetchAllTrustsMembersDirectory = async () => {
+    try {
+      setAllTrustMembersLoading(true)
+      const res = await api.get('/trust/members', {
+        params: { limit: 2000, status: 1, sort_by: 'createdAt', sort_order: 'asc' }
+      })
+      const data = res.data?.data || res.data || []
+      const list = Array.isArray(data) ? data : []
+      const grouped = {}
+      list.forEach(m => {
+        const tId = String(m.trust_id?._id || m.trust_id || m.trust?._id || m.trust?.id || '')
+        if (!tId) return
+        if (!grouped[tId]) grouped[tId] = []
+        grouped[tId].push(m)
+      })
+      setAllTrustMembersMap(grouped)
+    } catch (err) {
+      console.error('Error fetching trust directory members:', err)
+    } finally {
+      setAllTrustMembersLoading(false)
+    }
+  }
+
+  const handlePrintPoster = () => {
+    setIsIdCardOpen(false)
+    setTimeout(() => {
+      window.print()
+    }, 60)
   }
 
   // Filtered location options based on parent selection in form
@@ -575,6 +614,7 @@ export default function TrustPage() {
       setSelectedTrustId('')
       fetchMembers()
       fetchStats()
+      fetchAllTrustsMembersDirectory()
     } catch (err) {
       console.error(err)
       toast.error(err.response?.data?.message || 'Failed to delete trust')
@@ -584,19 +624,13 @@ export default function TrustPage() {
   }
 
   // ── OPEN ADD / EDIT MEMBER MODAL ───────────────────────────────
-  const openAddMember = () => {
+  const initAddMemberForm = (trustId, trustName, level = 'national') => {
     setSelectedMember(null)
     setMemberErrors({})
-    const activeTId = selectedTrustId && selectedTrustId !== 'all'
-      ? selectedTrustId
-      : (trustsList[0]?._id ? String(trustsList[0]._id) : '')
-
-    const activeTObj = trustsList.find(t => String(t._id || t.id) === String(activeTId))
-
     setMemberForm({
-      trust_id: activeTId,
-      trust_name: activeTObj?.trust_name || '',
-      level: levelFilter !== 'all' ? levelFilter : 'national',
+      trust_id: trustId,
+      trust_name: trustName,
+      level,
       state_id: '',
       state_name: '',
       district_id: '',
@@ -627,6 +661,23 @@ export default function TrustPage() {
       ]
     })
     setIsMemberModalOpen(true)
+  }
+
+  const openAddMember = () => {
+    const activeTId = selectedTrustId && selectedTrustId !== 'all'
+      ? selectedTrustId
+      : (trustsList[0]?._id ? String(trustsList[0]._id) : '')
+    const activeTObj = trustsList.find(t => String(t._id || t.id) === String(activeTId))
+    initAddMemberForm(
+      activeTId,
+      activeTObj?.trust_name || '',
+      levelFilter !== 'all' ? levelFilter : 'national'
+    )
+  }
+
+  const openAddMemberForTrust = (trustObj) => {
+    const targetId = String(trustObj?._id || trustObj?.id || '')
+    initAddMemberForm(targetId, trustObj?.trust_name || '', 'national')
   }
 
   const openEditMember = (m) => {
@@ -806,6 +857,7 @@ export default function TrustPage() {
       fetchMembers()
       fetchStats()
       fetchTrusts()
+      fetchAllTrustsMembersDirectory()
     } catch (err) {
       console.error(err)
       toast.error(err.response?.data?.message || 'Failed to save member')
@@ -835,6 +887,7 @@ export default function TrustPage() {
       fetchMembers()
       fetchStats()
       fetchTrusts()
+      fetchAllTrustsMembersDirectory()
     } catch (err) {
       console.error(err)
       toast.error(err.response?.data?.message || 'Failed to delete member')
@@ -1379,7 +1432,8 @@ export default function TrustPage() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {trustsList.map(t => {
-                  const isSelected = String(t._id || t.id) === String(selectedTrustId)
+                  const tId = String(t._id || t.id)
+                  const isSelected = tId === String(selectedTrustId)
                   return (
                     <tr key={t._id} className={`hover:bg-surface-secondary/30 transition-colors ${isSelected ? 'bg-primary/5' : ''}`}>
                       <td className="py-3 px-4">
@@ -1431,13 +1485,21 @@ export default function TrustPage() {
                             variant={isSelected ? 'primary' : 'outline'}
                             size="sm"
                             onClick={() => {
-                              setSelectedTrustId(String(t._id || t.id))
+                              setSelectedTrustId(tId)
                               setActiveTab('committee_members')
                             }}
                             className="h-8 text-xs font-semibold"
                           >
                             {isSelected ? 'View Members' : 'Select'}
                           </Button>
+                          <button
+                            type="button"
+                            onClick={() => setPosterModalTrust(t)}
+                            className="p-1.5 rounded-lg text-text-secondary hover:text-amber-600 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                            title="Members Poster View"
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditTrust(t)}
@@ -1769,6 +1831,53 @@ export default function TrustPage() {
                   Print ID Card
                 </Button>
               </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ── TRUST DIRECTORY POSTER MODAL (FULL VIEW & PRINT) ────────── */}
+      {posterModalTrust && (
+        <Modal
+          isOpen={Boolean(posterModalTrust)}
+          onClose={() => setPosterModalTrust(null)}
+          title={`${posterModalTrust.trust_name} — Members Directory`}
+          maxWidth="max-w-2xl"
+        >
+          <div className="space-y-4">
+            <TrustDirectoryPoster
+              trust={posterModalTrust}
+              members={allTrustMembersMap[String(posterModalTrust._id || posterModalTrust.id)] || []}
+              loading={allTrustMembersLoading}
+              onMemberClick={(m) => {
+                setPosterModalTrust(null)
+                openIdCard(m)
+              }}
+              onAddMember={() => {
+                const tObj = posterModalTrust
+                setPosterModalTrust(null)
+                openAddMemberForTrust(tObj)
+              }}
+              isPrintable={true}
+            />
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPosterModalTrust(null)}
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handlePrintPoster}
+                icon={<Printer className="w-3.5 h-3.5" />}
+              >
+                Print Poster
+              </Button>
             </div>
           </div>
         </Modal>

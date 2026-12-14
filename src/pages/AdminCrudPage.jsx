@@ -1542,6 +1542,8 @@ export default function AdminCrudPage({ title, subtitle, endpoint, fields, colum
                       type={field.type || 'text'}
                       label={field.label}
                       required={field.required}
+                      onlyNumbers={field.onlyNumbers || field.name.toLowerCase().includes('account_number')}
+                      maxLength={field.maxLength || (field.name.toLowerCase().includes('account_number') ? 18 : undefined)}
                       placeholder={field.placeholder || `Enter ${field.label}`}
                       value={formData[field.name] || ''}
                       onChange={(e) => {
@@ -1555,7 +1557,9 @@ export default function AdminCrudPage({ title, subtitle, endpoint, fields, colum
                           val = val.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 15)
                         } else if (nameLower.includes('mobile') || nameLower.includes('whatsapp') || nameLower.includes('phone') || nameLower.includes('contact')) {
                           val = val.replace(/\D/g, '').slice(0, 10)
-                        } else if (nameLower.includes('account_number') || nameLower.includes('pincode') || nameLower.includes('zip')) {
+                        } else if (nameLower.includes('account_number')) {
+                          val = val.replace(/\D/g, '').slice(0, 18)
+                        } else if (nameLower.includes('pincode') || nameLower.includes('zip')) {
                           val = val.replace(/\D/g, '').slice(0, 20)
                         } else if (nameLower.includes('salary') || nameLower.includes('amount') || nameLower.includes('percentage') || nameLower.includes('height') || nameLower.includes('weight')) {
                           val = val.replace(/[^0-9.]/g, '')

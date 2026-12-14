@@ -199,6 +199,23 @@ body {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+
+  #printable-trust-poster,
+  #printable-trust-poster * {
+    visibility: visible;
+  }
+
+  #printable-trust-poster {
+    position: fixed;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 672px;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
 
 /* CKEditor 5 theme integration */

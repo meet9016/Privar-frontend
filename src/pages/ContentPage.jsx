@@ -547,7 +547,7 @@ const definitions = {
     fields: [
       { name: 'bank_name', label: 'Bank Name', required: true },
       { name: 'account_name', label: 'Account Name', required: true },
-      { name: 'account_number', label: 'Account Number', required: true },
+      { name: 'account_number', label: 'Account Number', required: true, onlyNumbers: true, maxLength: 18 },
       { name: 'ifsc_code', label: 'IFSC Code', required: true },
       { name: 'branch', label: 'Branch', required: true },
       { name: 'upi_link', label: 'UPI Link' },
