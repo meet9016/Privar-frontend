@@ -222,6 +222,17 @@ export const APPEAL_ENDPOINTS = {
   DELETE_APPEAL: (id) => `/appeals/${id}`
 }
 
+// Razorpay Payment Gateway Module API Endpoints
+export const RAZORPAY_ENDPOINTS = {
+  GET_CONFIG: '/razorpay/config',
+  GET_TRANSACTIONS: '/razorpay/transactions',
+  GET_TRANSACTION: (id) => `/razorpay/transactions/${id}`,
+  CREATE_ORDER: '/razorpay/create-order',
+  VERIFY_PAYMENT: '/razorpay/verify-payment',
+  PAYMENT_FAILED: '/razorpay/payment-failed',
+  SYNC: '/razorpay/sync'
+}
+
 export default {
   COMMITTEE: COMMITTEE_ENDPOINTS,
   ROLES: ROLES_ENDPOINTS,
@@ -242,6 +253,7 @@ export default {
   MASTER: MASTER_ENDPOINTS,
   REGISTRATION: REGISTRATION_ENDPOINTS,
   DEATH: DEATH_ENDPOINTS,
-  APPEALS: APPEAL_ENDPOINTS
+  APPEALS: APPEAL_ENDPOINTS,
+  RAZORPAY: RAZORPAY_ENDPOINTS
 }
 
