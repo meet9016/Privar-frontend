@@ -13,7 +13,10 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const { title, body, imageUrl } = payload.notification || payload.data || {};
+  // When payload.notification is present, Firebase SDK automatically renders the notification
+  if (payload?.notification) return;
+  const { title, body, imageUrl } = payload?.data || {};
+  if (!title && !body) return;
   self.registration.showNotification(title || 'Parivar', {
     body: body || '',
     icon: '/favicon.ico',

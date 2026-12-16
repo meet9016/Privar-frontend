@@ -279,7 +279,7 @@ export default function RegistrationsPage() {
 
   const handleApprove = async () => {
     const targetId = approveTargetUser?._id || approveTargetUser?.id || selectedReg?._id || selectedReg?.id
-    if (!targetId) return
+    if (!targetId || actionLoading) return
 
     setActionLoading(true)
     try {
