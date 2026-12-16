@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import {
   CreditCard,
   IndianRupee,
@@ -180,6 +180,22 @@ export default function Razorpay({ headerLeftContent }) {
   const debouncedSearch = useDebounce(search, 400)
   const [statusFilter, setStatusFilter] = useState('all')
   const [methodFilter, setMethodFilter] = useState('all')
+  const [purposeFilter, setPurposeFilter] = useState('all')
+  const [purposeSummary, setPurposeSummary] = useState([])
+
+  const purposeFilterOptions = useMemo(() => {
+    const seen = new Map()
+    PURPOSE_OPTIONS.forEach((opt) => {
+      seen.set(opt.value.toLowerCase(), opt)
+    })
+    purposeSummary.forEach((item) => {
+      const label = String(item?.purpose || '').trim()
+      if (label && !seen.has(label.toLowerCase())) {
+        seen.set(label.toLowerCase(), { label, value: label })
+      }
+    })
+    return [{ label: 'All Purposes', value: 'all' }, ...seen.values()]
+  }, [purposeSummary])
 
   const [isPayModalOpen, setIsPayModalOpen] = useState(false)
   const [payLoading, setPayLoading] = useState(false)
@@ -206,12 +222,14 @@ export default function Razorpay({ headerLeftContent }) {
           search: debouncedSearch,
           status: statusFilter,
           method: methodFilter,
+          purpose: purposeFilter,
           sync: withSync ? 'true' : 'false'
         })
       })
 
       const rows = Array.isArray(res.data?.data) ? res.data.data : []
       setTransactions(rows)
+      setPurposeSummary(Array.isArray(res.data?.purpose_summary) ? res.data.purpose_summary : [])
       setSummary(res.data?.summary || {
         total_count: rows.length,
         captured_count: 0,
@@ -226,11 +244,12 @@ export default function Razorpay({ headerLeftContent }) {
       if (res.data?.pagination) setPaginationData(res.data.pagination)
     } catch (err) {
       setTransactions([])
+      setPurposeSummary([])
       setPaginationData({ page: 1, totalPages: 1, total: 0 })
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, statusFilter, methodFilter, page, limit, getParams, setPaginationData])
+  }, [debouncedSearch, statusFilter, methodFilter, purposeFilter, page, limit, getParams, setPaginationData])
 
   useEffect(() => {
     fetchTransactions(true)
@@ -466,6 +485,15 @@ export default function Razorpay({ headerLeftContent }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="w-52">
+            <Select
+              value={purposeFilter}
+              onChange={(val) => { setPurposeFilter(val); resetPage() }}
+              options={purposeFilterOptions}
+              searchable={false}
+              placeholder="Filter purpose"
+            />
+          </div>
           <div className="w-44">
             <Select
               value={statusFilter}
@@ -490,7 +518,9 @@ export default function Razorpay({ headerLeftContent }) {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-success-bg border border-success-border rounded-2xl p-4">
-          <p className="text-success-text text-xs sm:text-sm font-semibold tracking-wider mb-1">Captured Amount</p>
+          <p className="text-success-text text-xs sm:text-sm font-semibold tracking-wider mb-1 truncate">
+            Captured Amount{purposeFilter !== 'all' ? ` • ${purposeFilter}` : ''}
+          </p>
           <p className="text-text text-lg sm:text-xl font-bold">{formatCurrency(summary.captured_amount)}</p>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4">
@@ -509,6 +539,56 @@ export default function Razorpay({ headerLeftContent }) {
           </p>
         </div>
       </div>
+
+      {/* Payment Purpose Breakdown */}
+      {purposeSummary.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-glass-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs sm:text-sm font-semibold text-text-secondary uppercase tracking-wider">
+              Payment by Purpose
+            </h3>
+            {purposeFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => { setPurposeFilter('all'); resetPage() }}
+                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+              >
+                Show All Purposes
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {purposeSummary.map((item) => {
+              const isSelected = purposeFilter !== 'all' && purposeFilter.toLowerCase() === String(item.purpose || '').toLowerCase()
+              return (
+                <button
+                  key={item.purpose}
+                  type="button"
+                  onClick={() => {
+                    setPurposeFilter(isSelected ? 'all' : item.purpose)
+                    resetPage()
+                  }}
+                  className={`text-left rounded-xl p-3 border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-primary/10 border-primary shadow-xs'
+                      : 'bg-surface-secondary/60 border-border hover:border-primary/40'
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-text-secondary truncate" title={item.purpose}>
+                    {item.purpose}
+                  </p>
+                  <p className="text-sm sm:text-base font-bold text-text mt-0.5">
+                    {formatCurrency(item.captured_amount)}
+                  </p>
+                  <p className="text-[11px] text-text-secondary mt-0.5">
+                    {item.captured_count} paid • {item.total_count} total
+                  </p>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Transactions Table */}
       <Table
