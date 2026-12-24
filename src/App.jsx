@@ -21,6 +21,7 @@ import EventRegistrations from './pages/EventRegistration'
 import MasterPage from './pages/MasterPage'
 import CertificatePage from './pages/CertificatePage'
 import News from './pages/News'
+import ActivityLog from './pages/ActivityLog'
 import Documentation from './pages/Documentation'
 import { hasPermission } from './lib/permissions'
 import Posts from './pages/Post'
@@ -133,6 +134,8 @@ export default function App() {
 
           {/* Other standalone routes */}
           <Route path="event-registrations" element={<PermissionRoute permission="events.list"><EventRegistrations /></PermissionRoute>} />
+          <Route path="activity-log" element={<ActivityLog />} />
+          <Route path="activity-logs" element={<ActivityLog />} />
           <Route path="settings" element={<PermissionRoute permission="settings.edit"><Settings /></PermissionRoute>} />
 
 

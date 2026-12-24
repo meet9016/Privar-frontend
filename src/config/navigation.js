@@ -80,7 +80,10 @@ export const routeTitles = [
   ...mediaNavigation,
   ...engagementNavigation,
   ...configurationNavigation
-].reduce((acc, item) => ({ ...acc, [item.to]: item.title }), {})
+].reduce((acc, item) => ({ ...acc, [item.to]: item.title }), {
+  '/admin/activity-log': 'Activity Log',
+  '/admin/activity-logs': 'Activity Log'
+})
 
 export const masterLabels = {
   ...masterNavigation.reduce(
